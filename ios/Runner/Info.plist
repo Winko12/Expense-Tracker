@@ -4,6 +4,12 @@
 	<dict>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Choose a photo of a receipt to attach to a transaction.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Take a photo of a receipt to attach to a transaction.</string>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Use Face ID to unlock your expense data.</string>
 		<key>CFBundleDisplayName</key>
 		<string>Expense Tracker</string>
 		<key>CFBundleExecutable</key>

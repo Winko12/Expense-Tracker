@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../logic/money.dart';
 import '../../models/debt_item.dart';
 import '../../providers/expense_provider.dart';
 import 'ios_form_elements.dart';
@@ -208,7 +209,7 @@ void showAddDebtBottomSheet(
                   CupertinoButton.filled(
                     onPressed: () {
                       final name = nameController.text.trim();
-                      final amount = double.tryParse(amountController.text);
+                      final amount = parseAmount(amountController.text);
                       if (name.isNotEmpty && amount != null && amount > 0) {
                         if (existingDebt != null) {
                           // UPDATE: Passes both dates!
@@ -225,8 +226,7 @@ void showAddDebtBottomSheet(
                           // CREATE!
                           provider.addDebt(
                             DebtItem(
-                              id: DateTime.now().millisecondsSinceEpoch
-                                  .toString(),
+                              id: newId(),
                               personName: name,
                               amount: amount,
                               date: selectedDate,

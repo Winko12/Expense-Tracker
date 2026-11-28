@@ -1,271 +1,296 @@
-import 'package:expense_tracker/models/category_item.dart';
-import 'package:expense_tracker/models/debt_item.dart';
-import 'package:expense_tracker/models/wallet_item.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 
+import '../l10n/app_strings.dart';
+import '../logic/budget_alerts.dart';
+import '../logic/budget_math.dart';
+import '../logic/goal_math.dart';
+import '../logic/money.dart';
+import '../logic/recurring_math.dart';
+import '../models/category_item.dart';
+import '../models/debt_item.dart';
+import '../models/goal_item.dart';
+import '../models/recurring_item.dart';
+import '../models/stats_filter.dart';
 import '../models/transaction.dart';
+import '../models/wallet_item.dart';
+
+/// Income / expense totals of one calendar month (for the trend chart).
+class MonthTotals {
+  final DateTime month;
+  final double income;
+  final double expense;
+  const MonthTotals(this.month, this.income, this.expense);
+}
+
+/// Schedules (or cancels) the daily reminder. Returns false when the
+/// notification permission was refused.
+typedef ReminderScheduler = Future<bool> Function(
+  bool enabled,
+  int hour,
+  int minute,
+  String title,
+  String body,
+);
+
+/// Shows an immediate notification (budget alerts).
+typedef AlertNotifier = Future<void> Function(String title, String body);
 
 class ExpenseProvider extends ChangeNotifier {
-  final String _boxName = 'transactionsBox';
-  List<Transaction> _transactions = [];
+  // ==========================================
+  // BOXES
+  // ==========================================
+  Box<Transaction> get _txBox => Hive.box<Transaction>('transactionsBox');
+  Box<CategoryItem> get _catBox => Hive.box<CategoryItem>('categoriesBox');
+  Box<DebtItem> get _debtBox => Hive.box<DebtItem>('debtsBox');
+  Box<WalletItem> get _walletBox => Hive.box<WalletItem>('walletsBox');
+  Box<RecurringItem> get _recurringBox =>
+      Hive.box<RecurringItem>('recurringBox');
+  Box<GoalItem> get _goalBox => Hive.box<GoalItem>('goalsBox');
+  Box get _settings => Hive.box('settingsBox');
 
-  // 1. LANGUAGE
+  /// Set from main.dart (keeps this class free of platform plugins).
+  ReminderScheduler? reminderScheduler;
+  AlertNotifier? alertNotifier;
+
+  // ==========================================
+  // SETTINGS STATE
+  // ==========================================
   bool _isBurmese = false;
   String _currencySymbol = 'Ks';
   double _savingsValue = 20.0;
   bool _isSavingsPercentage = true;
-  // int? _customRemainingDays;
-  // int? get customRemainingDays => _customRemainingDays;
-  // NEW: Save the target date instead of a static number!
+  int _reminderHour = 20; // Default 8 PM
+  int _reminderMinute = 0;
+  bool _reminderEnabled = false;
+  bool _appLockEnabled = false;
+  bool _onboardingDone = true;
   DateTime? _customTargetDate;
-  bool get hasCustomDays => _customTargetDate != null; // Helper for UI
+  DateTime? _budgetStartDate;
+  int? _budgetDurationDays;
+  StatsFilter _statsFilter = StatsFilter.thisMonth;
+  DateTimeRange? _statsDateRange;
 
   bool get isBurmese => _isBurmese;
   String get currencySymbol => _currencySymbol;
-
   double get savingsValue => _savingsValue;
   bool get isSavingsPercentage => _isSavingsPercentage;
-
-  int _reminderHour = 20; // Default 8 PM (20:00)
-  int _reminderMinute = 0;
-
   int get reminderHour => _reminderHour;
   int get reminderMinute => _reminderMinute;
-
-  String _statsFilterMode = 'This Month'; // NEW: Default to This Month
-  String get statsFilterMode => _statsFilterMode;
-
-  DateTime? _budgetStartDate;
-  int? _budgetDurationDays;
-
-  DateTime get budgetStartDate {
-    if (_budgetStartDate != null) return _budgetStartDate!;
-    DateTime now = DateTime.now();
-    return DateTime(now.year, now.month, 1);
-  }
-
-  DateTime get budgetEndDate {
-    int duration =
-        _budgetDurationDays ??
-        DateTime(budgetStartDate.year, budgetStartDate.month + 1, 0).day;
-    return budgetStartDate.add(Duration(days: duration - 1));
-  }
-
-  int get budgetDuration =>
-      _budgetDurationDays ??
-      DateTime(budgetStartDate.year, budgetStartDate.month + 1, 0).day;
+  bool get reminderEnabled => _reminderEnabled;
+  bool get appLockEnabled => _appLockEnabled;
+  bool get onboardingDone => _onboardingDone;
+  bool get hasCustomDays => _customTargetDate != null;
+  StatsFilter get statsFilterMode => _statsFilter;
+  DateTimeRange? get statsDateRange => _statsDateRange;
 
   ExpenseProvider() {
-    var settingsBox = Hive.box('settingsBox');
-    _isBurmese = settingsBox.get('isBurmese', defaultValue: false);
-    _currencySymbol = settingsBox.get(
-      'currencySymbol',
-      defaultValue: 'Ks',
-    ); // Kept your default 'Ks'
-    _savingsValue = settingsBox.get('savingsValue', defaultValue: 20.0);
-    _isSavingsPercentage = settingsBox.get(
-      'isSavingsPercentage',
-      defaultValue: true,
-    );
+    _loadSettings();
+  }
 
-    _reminderHour = settingsBox.get('reminderHour', defaultValue: 20);
-    _reminderMinute = settingsBox.get('reminderMinute', defaultValue: 0);
+  void _loadSettings() {
+    final box = _settings;
+    _isBurmese = box.get('isBurmese', defaultValue: false) as bool;
+    _currencySymbol = box.get('currencySymbol', defaultValue: 'Ks') as String;
+    _savingsValue = (box.get('savingsValue', defaultValue: 20.0) as num)
+        .toDouble();
+    _isSavingsPercentage =
+        box.get('isSavingsPercentage', defaultValue: true) as bool;
+    _reminderHour = box.get('reminderHour', defaultValue: 20) as int;
+    _reminderMinute = box.get('reminderMinute', defaultValue: 0) as int;
+    _reminderEnabled = box.get('reminderEnabled', defaultValue: false) as bool;
+    _appLockEnabled = box.get('appLockEnabled', defaultValue: false) as bool;
+    // People who already have data never see the first-run tour.
+    final onboarding = box.get('onboardingDone');
+    _onboardingDone = onboarding is bool ? onboarding : _txBox.isNotEmpty;
 
-    // 1. Load saved Stats Date Range
-    _statsFilterMode = settingsBox.get(
-      'statsFilterMode',
-      defaultValue: 'This Month',
-    );
-    int? startMs = settingsBox.get('statsStartDate');
-    int? endMs = settingsBox.get('statsEndDate');
-    bool isEndToday = settingsBox.get('isStatsEndToday', defaultValue: false);
+    // Stats period
+    _statsFilter = StatsFilter.fromLabel(box.get('statsFilterMode') as String?);
+    final int? startMs = box.get('statsStartDate') as int?;
+    final int? endMs = box.get('statsEndDate') as int?;
+    final bool isEndToday =
+        box.get('isStatsEndToday', defaultValue: false) as bool;
+    _statsDateRange = null;
     if (startMs != null) {
-      DateTime start = DateTime.fromMillisecondsSinceEpoch(startMs);
-      DateTime end = isEndToday
+      final start = DateTime.fromMillisecondsSinceEpoch(startMs);
+      final end = isEndToday
           ? DateTime.now()
-          : DateTime.fromMillisecondsSinceEpoch(endMs!);
+          : DateTime.fromMillisecondsSinceEpoch(endMs ?? startMs);
       _statsDateRange = DateTimeRange(start: start, end: end);
     }
 
-    // 2. THE FIX: Load the custom target date (Instead of the old _customRemainingDays)
-    int? targetMs = settingsBox.get('customTargetDateMs');
-    if (targetMs != null) {
-      _customTargetDate = DateTime.fromMillisecondsSinceEpoch(targetMs);
-      DateTime today = DateTime(
-        DateTime.now().year,
-        DateTime.now().month,
-        DateTime.now().day,
-      );
+    // Budget cycle (was saved before but never read back -> reset on restart)
+    final int? budgetStartMs = box.get('budgetStartDateMs') as int?;
+    _budgetStartDate = budgetStartMs == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(budgetStartMs);
+    _budgetDurationDays = box.get('budgetDurationDays') as int?;
 
-      // If the target date has passed, clear it out!
-      if (_customTargetDate!.isBefore(today) ||
-          _customTargetDate!.isAtSameMomentAs(today)) {
-        _customTargetDate = null;
-        settingsBox.delete('customTargetDateMs');
+    // Custom target date (cleared once it has passed)
+    final int? targetMs = box.get('customTargetDateMs') as int?;
+    _customTargetDate = null;
+    if (targetMs != null) {
+      final target = DateTime.fromMillisecondsSinceEpoch(targetMs);
+      final today = BudgetMath.dateOnly(DateTime.now());
+      if (target.isAfter(today)) {
+        _customTargetDate = target;
+      } else {
+        box.delete('customTargetDateMs');
       }
     }
   }
 
-  void updateBudgetCycle({DateTime? startDate, int? durationDays}) {
-    var box = Hive.box('settingsBox');
+  /// Reloads everything from disk (used after a backup restore / import).
+  void reloadAll() {
+    _loadSettings();
+    loadCategories();
+    loadWallets();
+    loadTransactions();
+    loadDebts();
+    loadRecurring();
+    loadGoals();
+  }
 
+  void completeOnboarding() {
+    _onboardingDone = true;
+    _settings.put('onboardingDone', true);
+    notifyListeners();
+  }
+
+  // Every state change goes through notifyListeners(), so this is the one
+  // place where cached lists are invalidated.
+  List<Transaction>? _filteredCache;
+  List<Transaction>? _statsCache;
+
+  @override
+  void notifyListeners() {
+    _filteredCache = null;
+    _statsCache = null;
+    super.notifyListeners();
+  }
+
+  // ==========================================
+  // BUDGET CYCLE
+  // ==========================================
+  DateTime get budgetStartDate {
+    if (_budgetStartDate != null) return _budgetStartDate!;
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, 1);
+  }
+
+  int get budgetDuration =>
+      _budgetDurationDays ?? BudgetMath.daysInMonth(budgetStartDate);
+
+  DateTime get budgetEndDate =>
+      budgetStartDate.add(Duration(days: budgetDuration - 1));
+
+  void updateBudgetCycle({DateTime? startDate, int? durationDays}) {
     if (startDate != null) {
       _budgetStartDate = startDate;
-      box.put('budgetStartDateMs', startDate.millisecondsSinceEpoch);
+      _settings.put('budgetStartDateMs', startDate.millisecondsSinceEpoch);
     }
-
     if (durationDays != null) {
       _budgetDurationDays = durationDays;
-      box.put('budgetDurationDays', durationDays);
+      _settings.put('budgetDurationDays', durationDays);
     }
     notifyListeners();
   }
 
-  // NEW: Update Custom Days (Caps at 31)
+  /// Caps at 31 days.
   void updateCustomRemainingDays(int? days) {
     if (days == null || days <= 0) {
       _customTargetDate = null;
-      Hive.box('settingsBox').delete('customTargetDateMs');
+      _settings.delete('customTargetDateMs');
     } else {
-      if (days > 31) days = 31; // Cap at 31
-      DateTime now = DateTime.now();
-      DateTime today = DateTime(now.year, now.month, now.day);
-
-      // The Target Date is exactly 'N' days from today
-      _customTargetDate = today.add(Duration(days: days));
-      Hive.box(
-        'settingsBox',
-      ).put('customTargetDateMs', _customTargetDate!.millisecondsSinceEpoch);
+      final capped = days > 31 ? 31 : days;
+      final today = BudgetMath.dateOnly(DateTime.now());
+      _customTargetDate = today.add(Duration(days: capped));
+      _settings.put(
+        'customTargetDateMs',
+        _customTargetDate!.millisecondsSinceEpoch,
+      );
     }
     notifyListeners();
   }
 
-  void updateReminderTime(int hour, int minute) {
-    _reminderHour = hour;
-    _reminderMinute = minute;
-    Hive.box('settingsBox').put('reminderHour', hour);
-    Hive.box('settingsBox').put('reminderMinute', minute);
-    notifyListeners();
-  }
-
-  List<String> get uniqueTitles {
-    return _transactions.map((tx) => tx.title).toSet().toList();
-  }
+  // ==========================================
+  // SETTINGS ACTIONS
+  // ==========================================
+  String t(String enText) => AppStrings.tr(enText, _isBurmese);
 
   void toggleLanguage() {
     _isBurmese = !_isBurmese;
-    Hive.box(
-      'settingsBox',
-    ).put('isBurmese', _isBurmese); // NEW: Save to memory instantly!
+    _settings.put('isBurmese', _isBurmese);
     notifyListeners();
+    syncReminder(); // the notification text follows the language
   }
 
   void updateCurrencySymbol(String symbol) {
     _currencySymbol = symbol;
-    Hive.box('settingsBox').put('currencySymbol', symbol);
+    _settings.put('currencySymbol', symbol);
     notifyListeners();
   }
 
   void updateSavings(double value, bool isPercentage) {
     _savingsValue = value;
     _isSavingsPercentage = isPercentage;
-    Hive.box('settingsBox').put('savingsValue', value);
-    Hive.box('settingsBox').put('isSavingsPercentage', isPercentage);
+    _settings.put('savingsValue', value);
+    _settings.put('isSavingsPercentage', isPercentage);
     notifyListeners();
   }
 
-  String t(String enText) {
-    if (!_isBurmese) return enText;
-    const myDict = {
-      'Dashboard': 'ပင်မစာမျက်နှာ',
-      'Statistics': 'စာရင်းဇယား',
-      'Total Balance': 'လက်ကျန်ငွေ',
-      'Daily Avg': 'နေ့စဉ်ပျမ်းမျှ',
-      'Income': 'ဝင်ငွေ',
-      'Expense': 'ထွက်ငွေ',
-      'Transactions': 'စာရင်းများ',
-      'Search...': 'ရှာဖွေရန်...',
-      'Home': 'အိမ်',
-      'Stats': 'စာရင်းဇယား',
-      'Expense Breakdown': 'အသုံးစရိတ် ခွဲခြမ်းစိတ်ဖြာမှု',
-      'All Time': 'အချိန်အားလုံး',
-      'No transactions found.': 'စာရင်း မရှိပါ။',
-      'Load More': 'ထပ်မံကြည့်ရှုရန်',
-      'Edit Transaction': 'စာရင်းပြင်ရန်',
-      'Title': 'အကြောင်းအရာ',
-      'Amount': 'ပမာဏ',
-      'Category': 'အမျိုးအစား',
-      'Wallet': 'ပိုက်ဆံ',
-      'Save': 'သိမ်းဆည်းပါ',
-      'Delete': 'ဖျက်ပါ',
-      'Settings': 'ဆက်တင်များ', // NEW
-      'Language': 'ဘာသာစကား', // NEW
-      'Export Data (CSV)': 'ဒေတာထုတ်ယူရန် (CSV)', // NEW
-      'Clear All Data': 'ဒေတာအားလုံးဖျက်ရန်', // NEW
-      'Add Transaction': 'စာရင်းသွင်းရန်',
-      'Manage Categories': 'အမျိုးအစားများစီမံရန်',
-      'Add Category': 'အမျိုးအစားထည့်ရန်',
-      'Edit Category': 'အမျိုးအစားပြင်ရန်',
-      'Category Name': 'အမျိုးအစားအမည်',
-      'Are you sure?': 'သေချာပါသလား?',
-      'Cancel': 'မလုပ်တော့ပါ',
-      'This action cannot be undone.': 'ဤလုပ်ဆောင်ချက်ကို ပြန်ပြင်၍မရပါ။',
-      'Currency Symbol': 'ငွေကြေးသင်္ကေတ',
-      'Contact Me': 'ဆက်သွယ်ရန်',
-      'Date': 'ရက်စွဲ',
-      'Close': 'ပိတ်မည်',
-      'Budget': 'ဘတ်ဂျက်',
-      'Daily Limit': 'နေ့စဉ်သုံးစွဲခွင့်',
-      'Remaining Days': 'ကျန်ရှိသောရက်များ',
-      'Remaining Balance': 'လက်ကျန်ငွေ',
-      'You can safely spend': 'ယနေ့အတွက် သုံးစွဲနိုင်သော ပမာဏ',
-      'per day': 'တစ်ရက်လျှင်',
-      'Overspent!': 'သုံးစရိတ်ပိုနေပါသည်!',
-      'This Month': 'ယခုလ',
-      'Savings Goal': 'စုဆောင်းငွေ ရည်မှန်းချက်',
-      'Locked Savings': 'ဖယ်ထားသော စုဆောင်းငွေ',
-      'Spendable Income': 'သုံးစွဲနိုင်သော ဝင်ငွေ',
-      'Percentage': 'ရာခိုင်နှုန်း',
-      'Export PDF': 'PDF ထုတ်ယူရန်',
-      'Daily Reminder': 'နေ့စဉ် သတိပေးချက်',
-      'Warning: Exceeds safe daily limit!':
-          'သတိပေးချက် - နေ့စဉ်သုံးစွဲခွင့်ထက် ကျော်လွန်နေပါသည်!',
-      'Transaction saved!': 'မှတ်တမ်းတင်ပြီးပါပြီ!',
-      'Today Spent': 'ယနေ့သုံးစရိတ်',
-      'Available Balance': 'သုံးစွဲနိုင်သော လက်ကျန်ငွေ',
-      'Rollover Balance': 'ယခင်လမှလက်ကျန်',
-      'Total Available': 'စုစုပေါင်းရရှိနိုင်သောငွေ',
-      'Net Balance': 'အသားတင် လက်ကျန်ငွေ',
-      'Day Expense': 'တစ်ရက်တာ သုံးစရိတ်',
-      'Search Results': 'ရှာဖွေမှု ရလဒ်များ',
-      'Debts': 'အကြွေးစာရင်း',
-      'Lent (They owe me)': 'ချေးပေးထားသောငွေ (ရရန်ရှိ)',
-      'Borrowed (I owe them)': 'ချေးယူထားသောငွေ (ပေးရန်ရှိ)',
-      'Add Debt': 'အကြွေးမှတ်မည်',
-      'Person Name': 'နာမည်',
-      'Settle': 'ရှင်းလင်းမည်',
-      'Settled': 'ရှင်းလင်းပြီး',
-      'Active': 'လက်ရှိ',
-      'Unsettle': 'ပြန်လည်သက်ဝင်စေမည်', // Unsettle
-      'Mark as Active': 'လက်ရှိစာရင်းသို့ပြောင်းမည်', // Mark as Active
-      'Net Debt': 'အသားတင် အကြွေး',
-      'Owed to Me': 'ရရန်ရှိ',
-      'I Owe': 'ပေးရန်ရှိ',
-      'Delete Debt': 'အကြွေးဖျက်မည်',
-      'Lent to': 'ချေးပေးထားသည် -',
-      'Borrowed from': 'ချေးယူထားသည် -',
-      'Manage Wallets': 'ပိုက်ဆံအိတ်များစီမံရန်',
-      'Add Wallet': 'ပိုက်ဆံအိတ်ထည့်ရန်',
-      'Edit Wallet': 'ပိုက်ဆံအိတ်ပြင်ရန်',
-      'Wallet Name': 'ပိုက်ဆံအိတ်အမည်',
-      'Lent Date': 'ချေးပေးသည့်ရက်',
-      'Settled Date': 'ရှင်းလင်းသည့်ရက်',
-    };
-    return myDict[enText] ?? enText;
+  void setAppLockEnabled(bool enabled) {
+    _appLockEnabled = enabled;
+    _settings.put('appLockEnabled', enabled);
+    notifyListeners();
   }
 
-  // 2. FILTERS & PAGINATION
+  // ----- Daily reminder -----
+  void updateReminderTime(int hour, int minute) {
+    _reminderHour = hour;
+    _reminderMinute = minute;
+    _settings.put('reminderHour', hour);
+    _settings.put('reminderMinute', minute);
+    notifyListeners();
+    syncReminder();
+  }
+
+  /// Returns false when the user refused the notification permission.
+  Future<bool> setReminderEnabled(bool enabled) async {
+    final scheduler = reminderScheduler;
+    if (enabled && scheduler != null) {
+      final ok = await scheduler(
+        true,
+        _reminderHour,
+        _reminderMinute,
+        'Expense Tracker',
+        t("Don't forget to record today's expenses!"),
+      );
+      if (!ok) return false;
+    }
+    _reminderEnabled = enabled;
+    _settings.put('reminderEnabled', enabled);
+    notifyListeners();
+    if (!enabled) await syncReminder();
+    return true;
+  }
+
+  /// Re-applies the reminder (call on start, time change, language change).
+  Future<void> syncReminder() async {
+    final scheduler = reminderScheduler;
+    if (scheduler == null) return;
+    await scheduler(
+      _reminderEnabled,
+      _reminderHour,
+      _reminderMinute,
+      'Expense Tracker',
+      t("Don't forget to record today's expenses!"),
+    );
+  }
+
+  // ==========================================
+  // FILTERS & PAGINATION
+  // ==========================================
   DateTime _selectedMonth = DateTime(
     DateTime.now().year,
     DateTime.now().month,
@@ -273,20 +298,21 @@ class ExpenseProvider extends ChangeNotifier {
   );
   DateTime? _selectedDay;
   String _searchQuery = '';
-  DateTimeRange? _statsDateRange;
-
   int _displayedLimit = 15;
 
   DateTime get selectedMonth => _selectedMonth;
   DateTime? get selectedDay => _selectedDay;
   String get searchQuery => _searchQuery;
-  DateTimeRange? get statsDateRange => _statsDateRange;
   bool get hasMore => filteredTransactions.length > _displayedLimit;
 
+  List<Transaction> _transactions = [];
   List<Transaction> get transactions => _transactions;
 
-  // 3. FILTERED & PAGINATED LISTS
-  List<Transaction> get filteredTransactions {
+  List<Transaction> get filteredTransactions =>
+      _filteredCache ??= _computeFiltered();
+
+  List<Transaction> _computeFiltered() {
+    final query = _searchQuery.toLowerCase();
     return _transactions.where((tx) {
       final matchesMonth =
           tx.date.year == _selectedMonth.year &&
@@ -297,433 +323,32 @@ class ExpenseProvider extends ChangeNotifier {
               tx.date.month == _selectedDay!.month &&
               tx.date.year == _selectedDay!.year);
       final matchesSearch =
-          _searchQuery.isEmpty ||
-          tx.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          tx.category.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          tx.paymentMethod.toLowerCase().contains(_searchQuery.toLowerCase());
+          query.isEmpty ||
+          tx.title.toLowerCase().contains(query) ||
+          tx.category.toLowerCase().contains(query) ||
+          tx.note.toLowerCase().contains(query) ||
+          tx.paymentMethod.toLowerCase().contains(query);
       return matchesMonth && matchesDay && matchesSearch;
     }).toList();
   }
 
-  // Returns only the top 15 (or 30, 45...) items for high performance!
   List<Transaction> get paginatedTransactions =>
       filteredTransactions.take(_displayedLimit).toList();
 
-  // 4. DYNAMIC MATH (Reacts to Month OR Day selection!)
-  double get monthlyIncome => filteredTransactions
-      .where((tx) => !tx.isExpense)
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-  double get monthlyExpense => filteredTransactions
-      .where((tx) => tx.isExpense)
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-
-  double get monthlyBalance => monthlyIncome - monthlyExpense;
-
-  // NEW: Calculates the exact Income and Expense of the Search Results!
-  double get searchTotalIncome => filteredTransactions
-      .where((tx) => !tx.isExpense)
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-  double get searchTotalExpense => filteredTransactions
-      .where((tx) => tx.isExpense)
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-
-  // This will show a negative number if the search is mostly expenses (like searching "Food")
-  double get searchNetBalance => searchTotalIncome - searchTotalExpense;
-
-  double _calculateRollover(DateTime targetDate) {
-    DateTime start = DateTime(
-      targetDate.year,
-      targetDate.month,
-      targetDate.day,
-    );
-    double rollover = 0.0;
-    for (var tx in _transactions) {
-      if (tx.date.isBefore(start)) {
-        rollover += tx.isExpense ? -tx.amount : tx.amount;
-      }
-    }
-    return rollover;
-  }
-
-  // double _calculateRollover(DateTime targetMonth) {
-  //   DateTime firstDayOfTarget = DateTime(
-  //     targetMonth.year,
-  //     targetMonth.month,
-  //     1,
-  //   );
-  //   double rollover = 0.0;
-  //   for (var tx in _transactions) {
-  //     if (tx.date.isBefore(firstDayOfTarget)) {
-  //       rollover += tx.isExpense ? -tx.amount : tx.amount;
-  //     }
-  //   }
-  //   return rollover;
-  // }
-
-  // NEW: Calculate exactly how much was spent on the specifically selected day
-  double get selectedDayExpense {
-    if (_selectedDay == null) return 0;
-    return _transactions
-        .where(
-          (tx) =>
-              tx.isExpense &&
-              tx.date.year == _selectedDay!.year &&
-              tx.date.month == _selectedDay!.month &&
-              tx.date.day == _selectedDay!.day,
-        )
-        .fold(0.0, (sum, tx) => sum + tx.amount);
-  }
-
-  // NEW: Calculate savings for the specifically selected month on the dashboard
-  double get filteredLockedSavings {
-    double locked = _isSavingsPercentage
-        ? monthlyIncome * (_savingsValue / 100)
-        : _savingsValue;
-
-    if (locked > monthlyIncome) return monthlyIncome;
-    if (locked < 0) return 0;
-    return locked;
-  }
-
-  // NEW: The true balance you are allowed to spend on the Dashboard!
-  double get filteredSpendableBalance {
-    double rollover = _calculateRollover(_selectedMonth);
-    return rollover + monthlyIncome - filteredLockedSavings - monthlyExpense;
-  }
-
-  // ==========================================
-  // TRUE WALLET BALANCES (Swipeable Accounts)
-  // ==========================================
-
-  // 1. Get a list of all active wallets used in your transactions
-  List<WalletItem> _wallets = [];
-  List<String> get activeWallets => _wallets.map((w) => w.name).toList();
-  List<WalletItem> rawWallets() => _wallets;
-
-  // 2. Calculate the EXACT real-world balance of a specific wallet
-  double walletBalance(String walletName) {
-    // Get the very last second of the selected month
-    DateTime endOfSelectedMonth = DateTime(
-      _selectedMonth.year,
-      _selectedMonth.month + 1,
-      0,
-      23,
-      59,
-      59,
-    );
-
-    return _transactions
-        .where(
-          (tx) =>
-              tx.paymentMethod == walletName &&
-              tx.date.isBefore(
-                endOfSelectedMonth.add(const Duration(seconds: 1)),
-              ),
-        )
-        .fold(
-          0.0,
-          (sum, tx) => tx.isExpense ? sum - tx.amount : sum + tx.amount,
-        );
-  }
-
-  void loadWallets() {
-    var box = Hive.box<WalletItem>('walletsBox');
-    if (box.isEmpty) {
-      // Default Wallets
-      box.addAll([
-        WalletItem(id: '1', name: 'Cash'),
-        WalletItem(id: '2', name: 'KBZPay'),
-        WalletItem(id: '3', name: 'AYA Pay'),
-        WalletItem(id: '4', name: 'CB Pay'),
-        WalletItem(id: '5', name: 'Bank Transfer'),
-      ]);
-    }
-    _wallets = box.values.toList();
-    notifyListeners();
-  }
-
-  void addWallet(WalletItem wallet) {
-    Hive.box<WalletItem>('walletsBox').add(wallet);
-    loadWallets();
-  }
-
-  void updateWallet(WalletItem wallet, String newName) {
-    String oldName = wallet.name;
-    wallet.name = newName;
-    wallet.save();
-
-    // Update main ledger
-    var txBox = Hive.box<Transaction>(_boxName);
-    for (var tx in txBox.values) {
-      if (tx.paymentMethod == oldName) {
-        tx.paymentMethod = newName;
-        tx.save();
-      }
-    }
-
-    var debtBox = Hive.box<DebtItem>('debtsBox');
-    for (var debt in debtBox.values) {
-      if (debt.paymentMethod == oldName) {
-        debt.paymentMethod = newName;
-        debt.save();
-      }
-    }
-    loadWallets();
-    loadTransactions();
-    loadDebts();
-  }
-
-  void deleteWallet(WalletItem wallet) {
-    wallet.delete();
-    loadWallets();
-  }
-
-  double get monthlyAverage {
-    if (_selectedDay != null) {
-      return monthlyExpense; // If viewing 1 day, average is just that day's cost
-    }
-    int daysPassed =
-        (_selectedMonth.year == DateTime.now().year &&
-            _selectedMonth.month == DateTime.now().month)
-        ? DateTime.now().day
-        : DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0).day;
-    if (daysPassed == 0) return 0;
-    return monthlyExpense / daysPassed;
-  }
-
-  double get totalBalance => _transactions.fold(
-    0.0,
-    (sum, tx) => tx.isExpense ? sum - tx.amount : sum + tx.amount,
-  );
-
-  // ==========================================
-  // 5. DYNAMIC DAILY BUDGET LOGIC (Current Month Only)
-  // ==========================================
-
-  // 1. Get exact income for the REAL current month
-  double get realCurrentMonthIncome => _transactions
-      .where(
-        (tx) =>
-            !tx.isExpense &&
-            tx.date.isAfter(
-              budgetStartDate.subtract(const Duration(days: 1)),
-            ) &&
-            tx.date.isBefore(budgetEndDate.add(const Duration(days: 1))),
-      )
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-
-  // 2. Get exact expense for the REAL current month
-  double get realCurrentMonthExpense => _transactions
-      .where(
-        (tx) =>
-            tx.isExpense &&
-            tx.date.isAfter(
-              budgetStartDate.subtract(const Duration(days: 1)),
-            ) &&
-            tx.date.isBefore(budgetEndDate.add(const Duration(days: 1))),
-      )
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-
-  double get realRollover => _calculateRollover(budgetStartDate);
-
-  double get totalAvailableFunds => realRollover + realCurrentMonthIncome;
-
-  // NEW: Get exact expense for TODAY only!
-  double get todayExpense {
-    DateTime now = DateTime.now();
-    return _transactions
-        .where(
-          (tx) =>
-              tx.isExpense &&
-              tx.date.year == now.year &&
-              tx.date.month == now.month &&
-              tx.date.day == now.day,
-        )
-        .fold(0.0, (sum, tx) => sum + tx.amount);
-  }
-
-  double get lockedSavings {
-    // Savings is calculated based on CURRENT month income (so we don't re-tax old money!)
-    double locked = _isSavingsPercentage
-        ? realCurrentMonthIncome * (_savingsValue / 100)
-        : _savingsValue;
-    // BUT we cap it at totalAvailableFunds in case they want to save their rollover money too.
-    if (locked > totalAvailableFunds) return totalAvailableFunds;
-    if (locked < 0) return 0;
-    return locked;
-  }
-
-  double get spendableIncome => totalAvailableFunds - lockedSavings;
-
-  // 3. How much money is left this month?
-  double get realRemainingBalance => spendableIncome - realCurrentMonthExpense;
-
-  int get effectiveRemainingDays {
-    DateTime now = DateTime.now();
-    DateTime today = DateTime(now.year, now.month, now.day);
-    if (today.isAfter(budgetEndDate)) return 0; // Cycle ended!
-    int daysLeft = budgetEndDate.difference(today).inDays + 1;
-    return daysLeft > 0 ? daysLeft : 0;
-  }
-
-  // 4. How many days are left in this month? (Including today)
-  // REPLACED: Now checks if you typed a custom number first!
-  // int get effectiveRemainingDays {
-  //   DateTime now = DateTime.now();
-  //   DateTime today = DateTime(now.year, now.month, now.day);
-
-  //   if (_customTargetDate != null) {
-  //     int daysLeft = _customTargetDate!.difference(today).inDays;
-  //     if (daysLeft > 0) return daysLeft;
-  //   }
-
-  //   // Default fallback: Days left in the current real month
-  //   int totalDays = DateTime(now.year, now.month + 1, 0).day;
-  //   return totalDays - now.day + 1;
-  // }
-
-  // UPDATED: Now divides by the effective days!
-  double get safeDailyLimit {
-    if (realRemainingBalance <= 0) return 0;
-    return realRemainingBalance / effectiveRemainingDays;
-  }
-
-  // Stats Screen Math
-  void setStatsDateRange(DateTimeRange? range) {
-    _statsDateRange = range;
-    var box = Hive.box('settingsBox');
-    if (range == null) {
-      box.delete('statsStartDate');
-      box.delete('statsEndDate');
-      box.delete('isStatsEndToday');
-    } else {
-      DateTime today = DateTime(
-        DateTime.now().year,
-        DateTime.now().month,
-        DateTime.now().day,
-      );
-      DateTime pickedEnd = DateTime(
-        range.end.year,
-        range.end.month,
-        range.end.day,
-      );
-      bool isToday = pickedEnd.isAtSameMomentAs(today);
-      box.put('statsStartDate', range.start.millisecondsSinceEpoch);
-      box.put('statsEndDate', range.end.millisecondsSinceEpoch);
-      box.put('isStatsEndToday', isToday);
-    }
-    notifyListeners();
-  }
-
-  List<String> get searchSuggestions {
-    final Set<String> suggestions = {};
-    suggestions.addAll(uniqueTitles); // Past titles (Netflix, KFC, etc)
-    suggestions.addAll(
-      rawCategories.map((c) => c.name),
-    ); // Categories (Food, Transport)
-    suggestions.addAll(
-      _transactions.map((tx) => tx.paymentMethod),
-    ); // Wallets (KBZPay)
-    return suggestions.toList();
-  }
-
-  void setStatsFilterMode(String mode, {DateTimeRange? customRange}) {
-    _statsFilterMode = mode;
-    var box = Hive.box('settingsBox');
-    box.put('statsFilterMode', mode);
-
-    if (customRange != null) {
-      _statsDateRange = customRange;
-      box.put('statsStartDate', customRange.start.millisecondsSinceEpoch);
-      box.put('statsEndDate', customRange.end.millisecondsSinceEpoch);
-    }
-    notifyListeners();
-  }
-
-  List<Transaction> get statsTransactions {
-    DateTime now = DateTime.now();
-    return _transactions.where((tx) {
-      if (_statsFilterMode == 'All Time') return true;
-      if (_statsFilterMode == 'This Month') {
-        return tx.date.year == now.year && tx.date.month == now.month;
-      }
-      if (_statsFilterMode == 'Last 30 Days') {
-        return tx.date.isAfter(now.subtract(const Duration(days: 30))) &&
-            tx.date.isBefore(now.add(const Duration(days: 1)));
-      }
-      if (_statsFilterMode == 'Budget Cycle') {
-        return tx.date.isAfter(
-              budgetStartDate.subtract(const Duration(days: 1)),
-            ) &&
-            tx.date.isBefore(budgetEndDate.add(const Duration(days: 1)));
-      }
-      if (_statsFilterMode == 'Custom Range' && _statsDateRange != null) {
-        return tx.date.isAfter(
-              _statsDateRange!.start.subtract(const Duration(days: 1)),
-            ) &&
-            tx.date.isBefore(_statsDateRange!.end.add(const Duration(days: 1)));
-      }
-      return true;
-    }).toList();
-  }
-
-  // List<Transaction> get statsTransactions {
-  //   if (_statsDateRange == null) return _transactions;
-  //   return _transactions
-  //       .where(
-  //         (tx) =>
-  //             tx.date.isAfter(
-  //               _statsDateRange!.start.subtract(const Duration(days: 1)),
-  //             ) &&
-  //             tx.date.isBefore(
-  //               _statsDateRange!.end.add(const Duration(days: 1)),
-  //             ),
-  //       )
-  //       .toList();
-  // }
-
-  double get statsTotalIncome => statsTransactions
-      .where((tx) => !tx.isExpense)
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-  double get statsTotalExpense => statsTransactions
-      .where((tx) => tx.isExpense)
-      .fold(0.0, (sum, tx) => sum + tx.amount);
-  Map<String, double> get statsCategoryExpenses {
-    Map<String, double> data = {};
-    for (var tx in statsTransactions) {
-      if (tx.isExpense) {
-        data[tx.category] = (data[tx.category] ?? 0) + tx.amount;
-      }
-    }
-    return data;
-  }
-
-  Map<String, double> getStatsCategoryData(bool isExpense) {
-    Map<String, double> data = {};
-    for (var tx in statsTransactions) {
-      if (tx.isExpense == isExpense) {
-        data[tx.category] = (data[tx.category] ?? 0) + tx.amount;
-      }
-    }
-    return data;
-  }
-
-  // 5. ACTIONS
   void changeMonth(int offset) {
     _selectedMonth = DateTime(
       _selectedMonth.year,
       _selectedMonth.month + offset,
       1,
     );
-    _selectedDay = null; // Reset day filter
-    _displayedLimit = 15; // Reset pagination
+    _selectedDay = null;
+    _displayedLimit = 15;
     notifyListeners();
   }
 
   void pickDay(DateTime? day) {
     _selectedDay = day;
     if (day != null) {
-      // FIX: Sync the selected month with the picked day so the list doesn't go blank!
       _selectedMonth = DateTime(day.year, day.month, 1);
     }
     _displayedLimit = 15;
@@ -741,28 +366,575 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ==========================================
+  // DASHBOARD MATH (selected month / day)
+  // Transfers move money between wallets, so they never count as
+  // income or expense.
+  // ==========================================
+  static double _flow(Iterable<Transaction> txs, {required bool expense}) =>
+      sumMoney(
+        txs
+            .where((tx) => tx.isExpense == expense && !tx.isTransfer)
+            .map((tx) => tx.amount),
+      );
+
+  double get monthlyIncome => _flow(filteredTransactions, expense: false);
+  double get monthlyExpense => _flow(filteredTransactions, expense: true);
+  double get monthlyBalance => roundMoney(monthlyIncome - monthlyExpense);
+
+  double get searchTotalIncome => monthlyIncome;
+  double get searchTotalExpense => monthlyExpense;
+  double get searchNetBalance => monthlyBalance;
+
+  double get selectedDayExpense {
+    final day = _selectedDay;
+    if (day == null) return 0;
+    return _flow(
+      _transactions.where(
+        (tx) =>
+            tx.date.year == day.year &&
+            tx.date.month == day.month &&
+            tx.date.day == day.day,
+      ),
+      expense: true,
+    );
+  }
+
+  /// Net of everything before [targetDate] (transfers cancel out).
+  double _calculateRollover(DateTime targetDate) {
+    final start = BudgetMath.dateOnly(targetDate);
+    return sumMoney(
+      _transactions
+          .where((tx) => tx.date.isBefore(start))
+          .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+    );
+  }
+
+  double get filteredLockedSavings => BudgetMath.lockedSavings(
+    income: monthlyIncome,
+    available: monthlyIncome,
+    savingsValue: _savingsValue,
+    isPercentage: _isSavingsPercentage,
+  );
+
+  double get filteredSpendableBalance => roundMoney(
+    _calculateRollover(_selectedMonth) +
+        monthlyIncome -
+        filteredLockedSavings -
+        monthlyExpense,
+  );
+
+  double get monthlyAverage {
+    if (_selectedDay != null) return monthlyExpense;
+    final now = DateTime.now();
+    final daysPassed =
+        (_selectedMonth.year == now.year && _selectedMonth.month == now.month)
+        ? now.day
+        : BudgetMath.daysInMonth(_selectedMonth);
+    if (daysPassed == 0) return 0;
+    return roundMoney(monthlyExpense / daysPassed);
+  }
+
+  double get totalBalance => sumMoney(
+    _transactions.map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+  );
+
+  // ==========================================
+  // WALLETS
+  // ==========================================
+  List<WalletItem> _wallets = [];
+  List<String> get activeWallets => _wallets.map((w) => w.name).toList();
+  List<WalletItem> rawWallets() => _wallets;
+
+  /// Real balance of one wallet up to the end of the selected month.
+  double walletBalance(String walletName) {
+    final endExclusive = DateTime(
+      _selectedMonth.year,
+      _selectedMonth.month + 1,
+      1,
+    );
+    return sumMoney(
+      _transactions
+          .where(
+            (tx) =>
+                tx.paymentMethod == walletName &&
+                tx.date.isBefore(endExclusive),
+          )
+          .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+    );
+  }
+
+  void loadWallets() {
+    final box = _walletBox;
+    if (box.isEmpty) {
+      box.addAll([
+        WalletItem(id: '1', name: 'Cash'),
+        WalletItem(id: '2', name: 'KBZPay'),
+        WalletItem(id: '3', name: 'AYA Pay'),
+        WalletItem(id: '4', name: 'CB Pay'),
+        WalletItem(id: '5', name: 'Bank Transfer'),
+      ]);
+    }
+    _wallets = box.values.toList();
+    notifyListeners();
+  }
+
+  bool _walletNameTaken(String name, {WalletItem? except}) => _wallets.any(
+    (w) => w != except && w.name.toLowerCase() == name.toLowerCase(),
+  );
+
+  /// Returns false when the name is empty or already used.
+  Future<bool> addWallet(WalletItem wallet) async {
+    wallet.name = wallet.name.trim();
+    if (wallet.name.isEmpty || _walletNameTaken(wallet.name)) return false;
+    await _walletBox.add(wallet);
+    loadWallets();
+    return true;
+  }
+
+  Future<bool> updateWallet(WalletItem wallet, String newName) async {
+    final name = newName.trim();
+    if (name.isEmpty || _walletNameTaken(name, except: wallet)) return false;
+    await _moveWalletReferences(wallet.name, name);
+    wallet.name = name;
+    await wallet.save();
+    loadWallets();
+    loadTransactions();
+    loadDebts();
+    loadRecurring();
+    return true;
+  }
+
+  bool canDeleteWallet(WalletItem wallet) => _wallets.length > 1;
+
+  bool canDeleteCategory(CategoryItem category) => category.name != 'Other';
+
+  /// Items that used this wallet move to another wallet. The last wallet
+  /// cannot be deleted (returns false).
+  Future<bool> deleteWallet(WalletItem wallet) async {
+    final others = _wallets.where((w) => w != wallet).toList();
+    if (others.isEmpty) return false;
+    await _moveWalletReferences(wallet.name, others.first.name);
+    await wallet.delete();
+    loadWallets();
+    loadTransactions();
+    loadDebts();
+    loadRecurring();
+    return true;
+  }
+
+  Future<void> _moveWalletReferences(String from, String to) async {
+    if (from == to) return;
+    for (final tx in _txBox.values) {
+      if (tx.paymentMethod == from) {
+        tx.paymentMethod = to;
+        await tx.save();
+      }
+    }
+    for (final debt in _debtBox.values) {
+      if (debt.paymentMethod == from) {
+        debt.paymentMethod = to;
+        await debt.save();
+      }
+    }
+    for (final item in _recurringBox.values) {
+      if (item.paymentMethod == from) {
+        item.paymentMethod = to;
+        await item.save();
+      }
+    }
+  }
+
+  // ==========================================
+  // BUDGET (current cycle)
+  // ==========================================
+  bool _inBudgetCycle(Transaction tx) =>
+      BudgetMath.inRange(tx.date, budgetStartDate, budgetEndDate);
+
+  double get realCurrentMonthIncome =>
+      _flow(_transactions.where(_inBudgetCycle), expense: false);
+
+  double get realCurrentMonthExpense =>
+      _flow(_transactions.where(_inBudgetCycle), expense: true);
+
+  double get realRollover => _calculateRollover(budgetStartDate);
+
+  double get totalAvailableFunds =>
+      roundMoney(realRollover + realCurrentMonthIncome);
+
+  double get todayExpense {
+    final now = DateTime.now();
+    return _flow(
+      _transactions.where(
+        (tx) =>
+            tx.date.year == now.year &&
+            tx.date.month == now.month &&
+            tx.date.day == now.day,
+      ),
+      expense: true,
+    );
+  }
+
+  /// Savings are based on this cycle's income only (old money is not
+  /// "taxed" again), capped by what is available.
+  double get lockedSavings => BudgetMath.lockedSavings(
+    income: realCurrentMonthIncome,
+    available: totalAvailableFunds,
+    savingsValue: _savingsValue,
+    isPercentage: _isSavingsPercentage,
+  );
+
+  double get spendableIncome => roundMoney(totalAvailableFunds - lockedSavings);
+
+  double get realRemainingBalance =>
+      roundMoney(spendableIncome - realCurrentMonthExpense);
+
+  int get effectiveRemainingDays =>
+      BudgetMath.daysLeft(DateTime.now(), budgetEndDate);
+
+  double get safeDailyLimit =>
+      BudgetMath.safeDailyLimit(realRemainingBalance, effectiveRemainingDays);
+
+  // ----- Per-category limits (current budget cycle) -----
+  Map<String, double> get categoryBudgets {
+    final raw = _settings.get('categoryBudgets');
+    if (raw is! Map) return {};
+    return {
+      for (final e in raw.entries)
+        e.key.toString(): (e.value as num).toDouble(),
+    };
+  }
+
+  /// Pass null (or 0) to remove the limit.
+  void setCategoryBudget(String category, double? amount) {
+    final map = categoryBudgets;
+    if (amount == null || amount <= 0) {
+      map.remove(category);
+    } else {
+      map[category] = roundMoney(amount);
+    }
+    _settings.put('categoryBudgets', map);
+    notifyListeners();
+  }
+
+  double categorySpent(String category) => sumMoney(
+    _transactions
+        .where(
+          (tx) =>
+              tx.isExpense &&
+              !tx.isTransfer &&
+              tx.category == category &&
+              _inBudgetCycle(tx),
+        )
+        .map((tx) => tx.amount),
+  );
+
+  // ==========================================
+  // STATS
+  // ==========================================
+  List<Transaction> get statsTransactions =>
+      _statsCache ??= _computeStatsTransactions();
+
+  List<Transaction> _computeStatsTransactions() {
+    final now = DateTime.now();
+    final today = BudgetMath.dateOnly(now);
+    return _transactions.where((tx) {
+      if (tx.isTransfer) return false;
+      switch (_statsFilter) {
+        case StatsFilter.allTime:
+          return true;
+        case StatsFilter.thisMonth:
+          return tx.date.year == now.year && tx.date.month == now.month;
+        case StatsFilter.last30Days:
+          return BudgetMath.inRange(
+            tx.date,
+            today.subtract(const Duration(days: 29)),
+            today,
+          );
+        case StatsFilter.budgetCycle:
+          return _inBudgetCycle(tx);
+        case StatsFilter.customRange:
+          final range = _statsDateRange;
+          if (range == null) return true;
+          return BudgetMath.inRange(tx.date, range.start, range.end);
+      }
+    }).toList();
+  }
+
+  double get statsTotalIncome => _flow(statsTransactions, expense: false);
+  double get statsTotalExpense => _flow(statsTransactions, expense: true);
+
+  Map<String, double> get statsCategoryExpenses => getStatsCategoryData(true);
+
+  Map<String, double> getStatsCategoryData(bool isExpense) {
+    final data = <String, double>{};
+    for (final tx in statsTransactions) {
+      if (tx.isExpense == isExpense) {
+        data[tx.category] = roundMoney((data[tx.category] ?? 0) + tx.amount);
+      }
+    }
+    return data;
+  }
+
+  void setStatsDateRange(DateTimeRange? range) {
+    _statsDateRange = range;
+    final box = _settings;
+    if (range == null) {
+      box.delete('statsStartDate');
+      box.delete('statsEndDate');
+      box.delete('isStatsEndToday');
+    } else {
+      final today = BudgetMath.dateOnly(DateTime.now());
+      final pickedEnd = BudgetMath.dateOnly(range.end);
+      box.put('statsStartDate', range.start.millisecondsSinceEpoch);
+      box.put('statsEndDate', range.end.millisecondsSinceEpoch);
+      box.put('isStatsEndToday', pickedEnd.isAtSameMomentAs(today));
+    }
+    notifyListeners();
+  }
+
+  void setStatsFilterMode(StatsFilter mode, {DateTimeRange? customRange}) {
+    _statsFilter = mode;
+    _settings.put('statsFilterMode', mode.label);
+    if (customRange != null) {
+      _statsDateRange = customRange;
+      _settings.put('statsStartDate', customRange.start.millisecondsSinceEpoch);
+      _settings.put('statsEndDate', customRange.end.millisecondsSinceEpoch);
+    }
+    notifyListeners();
+  }
+
+  /// End-of-month balance of one wallet for the last [months] months
+  /// (oldest first). Used by the wallet trend chart.
+  List<MapEntry<DateTime, double>> walletBalanceHistory(
+    String wallet, {
+    int months = 6,
+  }) {
+    final now = DateTime.now();
+    final result = <MapEntry<DateTime, double>>[];
+    for (var i = months - 1; i >= 0; i--) {
+      final start = DateTime(now.year, now.month - i, 1);
+      final endExclusive = DateTime(start.year, start.month + 1, 1);
+      final balance = sumMoney(
+        _transactions
+            .where(
+              (tx) =>
+                  tx.paymentMethod == wallet && tx.date.isBefore(endExclusive),
+            )
+            .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+      );
+      result.add(MapEntry(start, balance));
+    }
+    return result;
+  }
+
+  /// Income / expense per month for the last [months] months (oldest first).
+  List<MonthTotals> monthlyTrend({int months = 6}) {
+    final now = DateTime.now();
+    final result = <MonthTotals>[];
+    for (var i = months - 1; i >= 0; i--) {
+      final month = DateTime(now.year, now.month - i, 1);
+      final inMonth = _transactions.where(
+        (tx) => tx.date.year == month.year && tx.date.month == month.month,
+      );
+      result.add(
+        MonthTotals(
+          month,
+          _flow(inMonth, expense: false),
+          _flow(inMonth, expense: true),
+        ),
+      );
+    }
+    return result;
+  }
+
+  // ==========================================
+  // SEARCH HELPERS
+  // ==========================================
+  List<String> get uniqueTitles => _transactions
+      .where((tx) => !tx.isTransfer)
+      .map((tx) => tx.title)
+      .toSet()
+      .toList();
+
+  List<String> get searchSuggestions {
+    final suggestions = <String>{};
+    suggestions.addAll(uniqueTitles);
+    suggestions.addAll(rawCategories.map((c) => c.name));
+    suggestions.addAll(_wallets.map((w) => w.name));
+    return suggestions.toList();
+  }
+
+  // ==========================================
+  // TRANSACTIONS CRUD
+  // ==========================================
   void loadTransactions() {
-    _transactions = Hive.box<Transaction>(_boxName).values.toList();
+    _transactions = _txBox.values.toList();
     _transactions.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
   }
 
   Future<void> addTransaction(Transaction transaction) async {
-    await Hive.box<Transaction>(_boxName).add(transaction);
+    transaction.amount = roundMoney(transaction.amount);
+    await _txBox.add(transaction);
+    loadTransactions();
+    await _checkBudgetAlert(transaction);
+  }
+
+  /// Notifies when a new expense pushes a category past 80% / 100% of its limit.
+  Future<void> _checkBudgetAlert(Transaction tx) async {
+    final notifier = alertNotifier;
+    if (notifier == null || !tx.isExpense || tx.isTransfer) return;
+    final limit = categoryBudgets[tx.category];
+    if (limit == null || !_inBudgetCycle(tx)) return;
+    final after = categorySpent(tx.category);
+    final level = BudgetAlerts.crossed(
+      before: roundMoney(after - tx.amount),
+      after: after,
+      limit: limit,
+    );
+    if (level == BudgetAlerts.none) return;
+    final name = t(tx.category);
+    final body = level == BudgetAlerts.exceeded
+        ? '$name: ${t('Limit reached')}'
+        : '$name: ${BudgetAlerts.warning}% ${t('of your limit used')}';
+    await notifier(t('Budget alert'), body);
+  }
+
+  Future<void> updateTransaction(Transaction transaction) async {
+    transaction.amount = roundMoney(transaction.amount);
+    await transaction.save();
     loadTransactions();
   }
 
-  Future<void> deleteTransaction(Transaction transaction) async {
+  /// Deletes the transaction (and its transfer partner, if any).
+  /// Returns detached copies so the UI can offer "Undo".
+  Future<List<Transaction>> deleteTransaction(Transaction transaction) async {
+    final removed = <Transaction>[];
+    final id = transaction.id;
+    String? partnerId;
+    if (id.startsWith('transfer_out_')) {
+      partnerId = 'transfer_in_${id.substring('transfer_out_'.length)}';
+    } else if (id.startsWith('transfer_in_')) {
+      partnerId = 'transfer_out_${id.substring('transfer_in_'.length)}';
+    }
+    removed.add(transaction.copy());
+    if (partnerId != null) {
+      final partner = _txById(partnerId);
+      if (partner != null) {
+        removed.add(partner.copy());
+        await partner.delete();
+      }
+    }
     await transaction.delete();
     loadTransactions();
+    return removed;
+  }
+
+  Future<void> restoreTransactions(List<Transaction> items) async {
+    for (final tx in items) {
+      await _txBox.add(tx.copy());
+    }
+    loadTransactions();
+  }
+
+  Transaction? _txById(String id) {
+    for (final tx in _txBox.values) {
+      if (tx.id == id) return tx;
+    }
+    return null;
+  }
+
+  Future<void> _deleteTxById(String id) async {
+    final tx = _txById(id);
+    if (tx != null) await tx.delete();
+  }
+
+  /// Wipes transactions, debts and recurring rules. Categories, wallets and
+  /// settings are kept.
+  Future<void> clearAllData() async {
+    await _txBox.clear();
+    await _debtBox.clear();
+    await _recurringBox.clear();
+    await _goalBox.clear();
+    loadTransactions();
+    loadDebts();
+    loadRecurring();
+    loadGoals();
   }
 
   // ==========================================
-  // 6. CATEGORY CRUD
+  // TRANSFERS BETWEEN WALLETS
+  // ==========================================
+  Future<bool> addTransfer({
+    required String fromWallet,
+    required String toWallet,
+    required double amount,
+    required DateTime date,
+  }) async {
+    final value = roundMoney(amount);
+    if (fromWallet == toWallet || value <= 0) return false;
+    final gid = newId();
+    await _txBox.add(
+      Transaction(
+        id: 'transfer_out_$gid',
+        title: 'Transfer to $toWallet',
+        amount: value,
+        date: date,
+        isExpense: true,
+        category: 'Transfer',
+        paymentMethod: fromWallet,
+        isTransfer: true,
+      ),
+    );
+    await _txBox.add(
+      Transaction(
+        id: 'transfer_in_$gid',
+        title: 'Transfer from $fromWallet',
+        amount: value,
+        date: date,
+        isExpense: false,
+        category: 'Transfer',
+        paymentMethod: toWallet,
+        isTransfer: true,
+      ),
+    );
+    loadTransactions();
+    return true;
+  }
+
+  /// Title shown in lists. Debt / transfer titles are stored in English and
+  /// translated here, so switching language also updates old entries.
+  String displayTitle(Transaction tx) {
+    if (!_isBurmese) return tx.title;
+    final title = tx.title;
+    if (title.startsWith('Lent to ')) {
+      return '${t('Lent to')} ${title.substring('Lent to '.length)}';
+    }
+    if (title.startsWith('Borrowed from ')) {
+      return '${t('Borrowed from')} ${title.substring('Borrowed from '.length)}';
+    }
+    if (title.startsWith('Transfer to ')) {
+      return '${t('Transfer to')} ${title.substring('Transfer to '.length)}';
+    }
+    if (title.startsWith('Transfer from ')) {
+      return '${t('Transfer from')} ${title.substring('Transfer from '.length)}';
+    }
+    if (title.endsWith(' paid me back')) {
+      final name = title.substring(0, title.length - ' paid me back'.length);
+      return '$name ပြန်ဆပ်ပြီးပါပြီ';
+    }
+    if (title.startsWith('I paid back ')) {
+      return '${title.substring('I paid back '.length)} ကို ပြန်ဆပ်ခဲ့သည်';
+    }
+    return title;
+  }
+
+  // ==========================================
+  // CATEGORIES
   // ==========================================
   List<CategoryItem> _categories = [];
 
-  // Get string lists for the Dropdown menus
   List<String> get expenseCategories =>
       _categories.where((c) => c.isExpense).map((c) => c.name).toList();
   List<String> get incomeCategories =>
@@ -770,9 +942,8 @@ class ExpenseProvider extends ChangeNotifier {
   List<CategoryItem> get rawCategories => _categories;
 
   void loadCategories() {
-    var box = Hive.box<CategoryItem>('categoriesBox');
+    final box = _catBox;
     if (box.isEmpty) {
-      // Create defaults if it's the first time
       box.addAll([
         CategoryItem(id: '1', name: 'Food', isExpense: true),
         CategoryItem(id: '2', name: 'Transport', isExpense: true),
@@ -789,79 +960,273 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addCategory(CategoryItem category) async {
-    Hive.box<CategoryItem>('categoriesBox').add(category);
+  bool _categoryNameTaken(
+    String name,
+    bool isExpense, {
+    CategoryItem? except,
+  }) => _categories.any(
+    (c) =>
+        c != except &&
+        c.isExpense == isExpense &&
+        c.name.toLowerCase() == name.toLowerCase(),
+  );
+
+  /// Returns false when the name is empty or already used for that type.
+  Future<bool> addCategory(CategoryItem category) async {
+    category.name = category.name.trim();
+    if (category.name.isEmpty ||
+        _categoryNameTaken(category.name, category.isExpense)) {
+      return false;
+    }
+    await _catBox.add(category);
     loadCategories();
+    return true;
   }
 
-  void updateCategory(CategoryItem category, String newName) {
-    category.name = newName;
-    category.save();
+  /// Renames the category everywhere (transactions, recurring rules, limits).
+  Future<bool> updateCategory(CategoryItem category, String newName) async {
+    final name = newName.trim();
+    if (name.isEmpty ||
+        _categoryNameTaken(name, category.isExpense, except: category)) {
+      return false;
+    }
+    final old = category.name;
+    if (old != name) {
+      await _moveCategoryReferences(old, name, category.isExpense);
+      final budgets = categoryBudgets;
+      if (category.isExpense && budgets.containsKey(old)) {
+        final limit = budgets.remove(old)!;
+        budgets[name] = limit;
+        await _settings.put('categoryBudgets', budgets);
+      }
+    }
+    category.name = name;
+    await category.save();
     loadCategories();
+    loadTransactions();
+    loadRecurring();
+    return true;
   }
 
-  void deleteCategory(CategoryItem category) {
-    category.delete();
+  /// Items that used this category move to "Other". "Other" itself cannot be
+  /// deleted (returns false).
+  Future<bool> deleteCategory(CategoryItem category) async {
+    const fallback = 'Other';
+    if (category.name == fallback) return false;
+    if (!_categoryNameTaken(fallback, category.isExpense)) {
+      await _catBox.add(
+        CategoryItem(
+          id: newId(),
+          name: fallback,
+          isExpense: category.isExpense,
+        ),
+      );
+    }
+    await _moveCategoryReferences(category.name, fallback, category.isExpense);
+    if (category.isExpense) {
+      final budgets = categoryBudgets;
+      if (budgets.remove(category.name) != null) {
+        await _settings.put('categoryBudgets', budgets);
+      }
+    }
+    await category.delete();
     loadCategories();
+    loadTransactions();
+    loadRecurring();
+    return true;
   }
 
-  void clearAllData() {
-    Hive.box<Transaction>(_boxName).clear(); // Wipes the whole database
-    loadTransactions(); // Refreshes the UI to show 0 balance
+  Future<void> _moveCategoryReferences(
+    String from,
+    String to,
+    bool isExpense,
+  ) async {
+    for (final tx in _txBox.values) {
+      if (tx.category == from && tx.isExpense == isExpense && !tx.isTransfer) {
+        tx.category = to;
+        await tx.save();
+      }
+    }
+    for (final item in _recurringBox.values) {
+      if (item.category == from && item.isExpense == isExpense) {
+        item.category = to;
+        await item.save();
+      }
+    }
   }
 
   // ==========================================
-  // 7. DEBT TRACKER LOGIC (Synced with Ledger!)
+  // SAVINGS GOALS
+  // ==========================================
+  List<GoalItem> _goals = [];
+  List<GoalItem> get goals => _goals;
+
+  void loadGoals() {
+    _goals = _goalBox.values.toList();
+    notifyListeners();
+  }
+
+  Future<void> addGoal(GoalItem goal) async {
+    goal.name = goal.name.trim();
+    goal.targetAmount = roundMoney(goal.targetAmount);
+    if (goal.name.isEmpty || goal.targetAmount <= 0) return;
+    await _goalBox.add(goal);
+    loadGoals();
+  }
+
+  Future<void> updateGoal(
+    GoalItem goal, {
+    required String name,
+    required double target,
+    required DateTime? deadline,
+  }) async {
+    final n = name.trim();
+    if (n.isEmpty || target <= 0) return;
+    goal.name = n;
+    goal.targetAmount = roundMoney(target);
+    goal.deadline = deadline;
+    await goal.save();
+    loadGoals();
+  }
+
+  /// Adds (positive) or withdraws (negative) saved money.
+  Future<void> changeGoalSaved(GoalItem goal, double change) async {
+    goal.savedAmount = GoalMath.applyChange(goal.savedAmount, change);
+    await goal.save();
+    loadGoals();
+  }
+
+  Future<void> deleteGoal(GoalItem goal) async {
+    await goal.delete();
+    loadGoals();
+  }
+
+  // ==========================================
+  // RECURRING TRANSACTIONS
+  // ==========================================
+  List<RecurringItem> _recurring = [];
+  List<RecurringItem> get recurringItems => _recurring;
+
+  void loadRecurring() {
+    _recurring = _recurringBox.values.toList();
+    _recurring.sort((a, b) => a.title.compareTo(b.title));
+    notifyListeners();
+  }
+
+  DateTime nextOccurrenceOf(RecurringItem item) => RecurringMath.nextOccurrence(
+    start: item.startDate,
+    frequency: item.frequency,
+    now: DateTime.now(),
+  );
+
+  Future<void> addRecurring(RecurringItem item) async {
+    item.amount = roundMoney(item.amount);
+    await _recurringBox.add(item);
+    loadRecurring();
+    await applyRecurring();
+  }
+
+  Future<void> updateRecurring(RecurringItem item) async {
+    item.amount = roundMoney(item.amount);
+    await item.save();
+    loadRecurring();
+    await applyRecurring();
+  }
+
+  Future<void> deleteRecurring(RecurringItem item) async {
+    await item.delete();
+    loadRecurring();
+  }
+
+  /// Creates a transaction for every occurrence that is due and not yet
+  /// generated. Safe to call often. Returns how many were created.
+  Future<int> applyRecurring({DateTime? now}) async {
+    final existingIds = _txBox.values.map((tx) => tx.id).toSet();
+    var created = 0;
+    for (final item in _recurringBox.values.toList()) {
+      if (!item.isActive) continue;
+      final due = RecurringMath.dueDates(
+        start: item.startDate,
+        frequency: item.frequency,
+        lastGenerated: item.lastGenerated,
+        now: now ?? DateTime.now(),
+      );
+      if (due.isEmpty) continue;
+      for (final date in due) {
+        final id = 'rec_${item.id}_${date.year}${date.month}${date.day}';
+        if (existingIds.contains(id)) continue;
+        await _txBox.add(
+          Transaction(
+            id: id,
+            title: item.title,
+            amount: item.amount,
+            date: date,
+            isExpense: item.isExpense,
+            category: item.category,
+            paymentMethod: item.paymentMethod,
+          ),
+        );
+        existingIds.add(id);
+        created++;
+      }
+      item.lastGenerated = due.last;
+      await item.save();
+    }
+    if (created > 0) loadTransactions();
+    return created;
+  }
+
+  // ==========================================
+  // DEBTS (linked to the ledger)
   // ==========================================
   List<DebtItem> _debts = [];
   List<DebtItem> get activeDebts => _debts.where((d) => !d.isSettled).toList();
   List<DebtItem> get settledDebts => _debts.where((d) => d.isSettled).toList();
 
-  // DEBT DASHBOARD MATH
-  double get activeOwedToMe => activeDebts
-      .where((d) => d.isOwedToMe)
-      .fold(0.0, (sum, d) => sum + d.amount);
-  double get activeIOwe => activeDebts
-      .where((d) => !d.isOwedToMe)
-      .fold(0.0, (sum, d) => sum + d.amount);
-  double get activeNetDebt => activeOwedToMe - activeIOwe;
+  double _debtSum(Iterable<DebtItem> debts, bool owedToMe) => sumMoney(
+    debts.where((d) => d.isOwedToMe == owedToMe).map((d) => d.amount),
+  );
 
-  double get settledOwedToMe => settledDebts
-      .where((d) => d.isOwedToMe)
-      .fold(0.0, (sum, d) => sum + d.amount);
-  double get settledIOwe => settledDebts
-      .where((d) => !d.isOwedToMe)
-      .fold(0.0, (sum, d) => sum + d.amount);
-  double get settledNetDebt => settledOwedToMe - settledIOwe;
+  double get activeOwedToMe => _debtSum(activeDebts, true);
+  double get activeIOwe => _debtSum(activeDebts, false);
+  double get activeNetDebt => roundMoney(activeOwedToMe - activeIOwe);
+
+  double get settledOwedToMe => _debtSum(settledDebts, true);
+  double get settledIOwe => _debtSum(settledDebts, false);
+  double get settledNetDebt => roundMoney(settledOwedToMe - settledIOwe);
 
   void loadDebts() {
-    var box = Hive.box<DebtItem>('debtsBox');
-    _debts = box.values.toList();
+    _debts = _debtBox.values.toList();
     _debts.sort((a, b) => b.date.compareTo(a.date));
     notifyListeners();
   }
 
-  // 1. ADD DEBT -> Creates an initial transaction!
-  Future<void> addDebt(DebtItem debt) async {
-    Hive.box<DebtItem>('debtsBox').add(debt);
+  // Titles are stored in English; displayTitle() translates them.
+  String _debtTitle(DebtItem d) => d.isOwedToMe
+      ? 'Lent to ${d.personName}'
+      : 'Borrowed from ${d.personName}';
+  String _settleTitle(DebtItem d) => d.isOwedToMe
+      ? '${d.personName} paid me back'
+      : 'I paid back ${d.personName}';
 
-    final tx = Transaction(
-      id: 'debt_${debt.id}', // MAGIC: Linked ID!
-      title: debt.isOwedToMe
-          ? '${t('Lent to')} ${debt.personName}'
-          : '${t('Borrowed from')} ${debt.personName}',
-      amount: debt.amount,
-      date: debt.date,
-      isExpense: debt.isOwedToMe, // Lending = Expense, Borrowing = Income
-      category: 'Other',
-      paymentMethod: debt.paymentMethod,
+  Future<void> addDebt(DebtItem debt) async {
+    debt.amount = roundMoney(debt.amount);
+    await _debtBox.add(debt);
+    await addTransaction(
+      Transaction(
+        id: 'debt_${debt.id}',
+        title: _debtTitle(debt),
+        amount: debt.amount,
+        date: debt.date,
+        isExpense: debt.isOwedToMe, // Lending = expense, borrowing = income
+        category: 'Other',
+        paymentMethod: debt.paymentMethod,
+      ),
     );
-    addTransaction(tx);
     loadDebts();
   }
 
-  // 2. UPDATE DEBT -> Updates linked transactions!
-  void updateDebt(
+  Future<void> updateDebt(
     DebtItem debt,
     String newName,
     double newAmount,
@@ -869,118 +1234,71 @@ class ExpenseProvider extends ChangeNotifier {
     DateTime newDate,
     String newPaymentMethod,
     DateTime? newSettledDate,
-  ) {
+  ) async {
     debt.personName = newName;
-    debt.amount = newAmount;
+    debt.amount = roundMoney(newAmount);
     debt.isOwedToMe = newIsOwedToMe;
     debt.date = newDate;
     debt.paymentMethod = newPaymentMethod;
     if (newSettledDate != null) debt.settledDate = newSettledDate;
-    debt.save();
+    await debt.save();
 
-    var txBox = Hive.box<Transaction>(_boxName);
-
-    // Update the Initial Debt Transaction
-    try {
-      var linkedTx = txBox.values.firstWhere(
-        (tx) => tx.id == 'debt_${debt.id}',
-      );
-      linkedTx.title = debt.isOwedToMe
-          ? '${t('Lent to')} ${debt.personName}'
-          : '${t('Borrowed from')} ${debt.personName}';
-      linkedTx.amount = debt.amount;
-      linkedTx.date = debt.date;
-      linkedTx.isExpense = debt.isOwedToMe;
-      linkedTx.paymentMethod = debt.paymentMethod;
-      linkedTx.save();
-    } catch (e) {
-      /* Transaction might have been manually deleted by user */
+    final linked = _txById('debt_${debt.id}');
+    if (linked != null) {
+      linked.title = _debtTitle(debt);
+      linked.amount = debt.amount;
+      linked.date = debt.date;
+      linked.isExpense = debt.isOwedToMe;
+      linked.paymentMethod = debt.paymentMethod;
+      await linked.save();
     }
 
-    // Update the Settled Transaction if it exists
-    try {
-      var settledTx = txBox.values.firstWhere(
-        (tx) => tx.id == 'settle_${debt.id}',
-      );
-      settledTx.title = debt.isOwedToMe
-          ? '${debt.personName} paid me back'
-          : 'I paid back ${debt.personName}';
-      settledTx.amount = debt.amount;
-      if (newSettledDate != null) settledTx.date = newSettledDate;
-      settledTx.isExpense = !debt.isOwedToMe;
-      settledTx.paymentMethod = debt.paymentMethod;
-      settledTx.save();
-      // ignore: empty_catches
-    } catch (e) {}
+    final settled = _txById('settle_${debt.id}');
+    if (settled != null) {
+      settled.title = _settleTitle(debt);
+      settled.amount = debt.amount;
+      if (newSettledDate != null) settled.date = newSettledDate;
+      settled.isExpense = !debt.isOwedToMe;
+      settled.paymentMethod = debt.paymentMethod;
+      await settled.save();
+    }
 
     loadDebts();
     loadTransactions();
   }
 
-  // 3. SETTLE DEBT -> Creates a counter-transaction!
-  void settleDebt(DebtItem debt) {
+  Future<void> settleDebt(DebtItem debt) async {
     debt.isSettled = true;
     debt.settledDate = DateTime.now();
-    debt.settledDate = DateTime.now();
-    debt.save();
-
-    final tx = Transaction(
-      id: 'settle_${debt.id}', // MAGIC: Linked Settle ID!
-      title: debt.isOwedToMe
-          ? '${debt.personName} paid me back'
-          : 'I paid back ${debt.personName}',
-      amount: debt.amount,
-      date: debt.settledDate!, // Date of settlement
-      // date: debt.settledDate!, // Date of settlement
-      isExpense:
-          !debt.isOwedToMe, // Paying back is the opposite of the original
-      category: 'Other',
-      paymentMethod: debt.paymentMethod,
+    await debt.save();
+    await addTransaction(
+      Transaction(
+        id: 'settle_${debt.id}',
+        title: _settleTitle(debt),
+        amount: debt.amount,
+        date: debt.settledDate!,
+        isExpense: !debt.isOwedToMe, // opposite of the original
+        category: 'Other',
+        paymentMethod: debt.paymentMethod,
+      ),
     );
-    addTransaction(tx);
     loadDebts();
   }
 
-  // 4. UNSETTLE DEBT -> Removes the counter-transaction!
-  void unsettleDebt(DebtItem debt) {
+  Future<void> unsettleDebt(DebtItem debt) async {
     debt.isSettled = false;
     debt.settledDate = null;
-    debt.settledDate = null;
-    debt.save();
-
-    var txBox = Hive.box<Transaction>(_boxName);
-    try {
-      var settledTx = txBox.values.firstWhere(
-        (tx) => tx.id == 'settle_${debt.id}',
-      );
-      settledTx.delete();
-    } catch (e) {
-      "";
-    }
-
+    await debt.save();
+    await _deleteTxById('settle_${debt.id}');
     loadDebts();
     loadTransactions();
   }
 
-  // 5. DELETE DEBT -> Removes ALL linked transactions!
-  void deleteDebt(DebtItem debt) {
-    String debtId = debt.id;
-    debt.delete();
-
-    var txBox = Hive.box<Transaction>(_boxName);
-    try {
-      var tx1 = txBox.values.firstWhere((tx) => tx.id == 'debt_$debtId');
-      tx1.delete();
-    } catch (e) {
-      "";
-    }
-    try {
-      var tx2 = txBox.values.firstWhere((tx) => tx.id == 'settle_$debtId');
-      tx2.delete();
-    } catch (e) {
-      "";
-    }
-
+  Future<void> deleteDebt(DebtItem debt) async {
+    final debtId = debt.id;
+    await debt.delete();
+    await _deleteTxById('debt_$debtId');
+    await _deleteTxById('settle_$debtId');
     loadDebts();
     loadTransactions();
   }

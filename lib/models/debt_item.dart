@@ -38,4 +38,15 @@ class DebtItem extends HiveObject {
     required this.paymentMethod,
     this.settledDate,
   });
+
+  DebtItem copy() => DebtItem(
+    id: id,
+    personName: personName,
+    amount: amount,
+    date: date,
+    isOwedToMe: isOwedToMe,
+    isSettled: isSettled,
+    paymentMethod: paymentMethod,
+    settledDate: settledDate,
+  );
 }

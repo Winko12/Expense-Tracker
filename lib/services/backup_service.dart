@@ -1,0 +1,242 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:hive/hive.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../logic/csv_import.dart';
+import '../logic/money.dart';
+import '../models/category_item.dart';
+import '../models/debt_item.dart';
+import '../models/goal_item.dart';
+import '../models/recurring_item.dart';
+import '../models/transaction.dart';
+import '../models/wallet_item.dart';
+import '../providers/expense_provider.dart';
+import 'backup_codec.dart';
+
+class ImportSummary {
+  final int imported;
+  final int skipped;
+  const ImportSummary(this.imported, this.skipped);
+}
+
+/// Reads / writes the Hive boxes for backup, restore and CSV import.
+class BackupService {
+  BackupService._();
+
+  static Box<Transaction> get _tx => Hive.box<Transaction>('transactionsBox');
+  static Box<CategoryItem> get _cat => Hive.box<CategoryItem>('categoriesBox');
+  static Box<DebtItem> get _debt => Hive.box<DebtItem>('debtsBox');
+  static Box<WalletItem> get _wallet => Hive.box<WalletItem>('walletsBox');
+  static Box<RecurringItem> get _rec => Hive.box<RecurringItem>('recurringBox');
+  static Box<GoalItem> get _goal => Hive.box<GoalItem>('goalsBox');
+  static Box get _settings => Hive.box('settingsBox');
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+
+  /// Writes a full JSON backup into the temp folder and returns the file.
+  static Future<File> createBackupFile() async {
+    final settings = <String, dynamic>{};
+    for (final key in BackupCodec.settingKeys) {
+      if (_settings.containsKey(key)) settings[key] = _settings.get(key);
+    }
+    final json = BackupCodec.encode(
+      BackupData(
+        settings: settings,
+        categories: _cat.values.toList(),
+        wallets: _wallet.values.toList(),
+        transactions: _tx.values.toList(),
+        debts: _debt.values.toList(),
+        recurring: _rec.values.toList(),
+        goals: _goal.values.toList(),
+      ),
+    );
+    final dir = await getTemporaryDirectory();
+    final now = DateTime.now();
+    final stamp =
+        '${now.year}${_two(now.month)}${_two(now.day)}_${_two(now.hour)}${_two(now.minute)}';
+    final file = File('${dir.path}/expense_tracker_backup_$stamp.json');
+    return file.writeAsString(json, flush: true);
+  }
+
+  /// Lets the user pick a file and returns its text (null = cancelled).
+  static Future<String?> pickTextFile() async {
+    final picked = await FilePicker.pickFile();
+    if (picked == null) return null;
+    final bytes = await picked.readAsBytes();
+    var text = utf8.decode(bytes, allowMalformed: true);
+    if (text.startsWith('\uFEFF')) text = text.substring(1);
+    return text;
+  }
+
+  /// Applies a backup. [replace] wipes the current data first, otherwise
+  /// only items that do not exist yet are added.
+  static Future<ImportSummary> restore(
+    BackupData data, {
+    required bool replace,
+    required ExpenseProvider provider,
+  }) async {
+    var imported = 0;
+    var skipped = 0;
+
+    if (replace) {
+      await _tx.clear();
+      await _debt.clear();
+      await _rec.clear();
+      await _goal.clear();
+      await _cat.clear();
+      await _wallet.clear();
+      await _cat.addAll(data.categories.map((e) => e.copy()));
+      await _wallet.addAll(data.wallets.map((e) => e.copy()));
+      await _tx.addAll(data.transactions.map((e) => e.copy()));
+      await _debt.addAll(data.debts.map((e) => e.copy()));
+      await _rec.addAll(data.recurring.map((e) => e.copy()));
+      await _goal.addAll(data.goals.map((e) => e.copy()));
+      for (final entry in data.settings.entries) {
+        await _settings.put(entry.key, entry.value);
+      }
+      imported =
+          data.categories.length +
+          data.wallets.length +
+          data.transactions.length +
+          data.debts.length +
+          data.recurring.length +
+          data.goals.length;
+    } else {
+      final catKeys = _cat.values
+          .map((c) => '${c.isExpense}|${c.name.toLowerCase()}')
+          .toSet();
+      for (final c in data.categories) {
+        if (catKeys.add('${c.isExpense}|${c.name.toLowerCase()}')) {
+          await _cat.add(c.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+      final walletNames = _wallet.values
+          .map((w) => w.name.toLowerCase())
+          .toSet();
+      for (final w in data.wallets) {
+        if (walletNames.add(w.name.toLowerCase())) {
+          await _wallet.add(w.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+      final txIds = _tx.values.map((t) => t.id).toSet();
+      for (final t in data.transactions) {
+        if (txIds.add(t.id)) {
+          await _tx.add(t.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+      final debtIds = _debt.values.map((d) => d.id).toSet();
+      for (final d in data.debts) {
+        if (debtIds.add(d.id)) {
+          await _debt.add(d.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+      final recIds = _rec.values.map((r) => r.id).toSet();
+      for (final r in data.recurring) {
+        if (recIds.add(r.id)) {
+          await _rec.add(r.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+      final goalIds = _goal.values.map((g) => g.id).toSet();
+      for (final g in data.goals) {
+        if (goalIds.add(g.id)) {
+          await _goal.add(g.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+    }
+
+    provider.reloadAll();
+    return ImportSummary(imported, skipped);
+  }
+
+  /// Imports transactions from a parsed CSV. Rows that already exist (same
+  /// day, title, amount, wallet and type) are skipped. Unknown categories and
+  /// wallets are created.
+  static Future<ImportSummary> importCsv(
+    CsvImportResult parsed,
+    ExpenseProvider provider,
+  ) async {
+    String day(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+    String sig(
+      DateTime d,
+      String title,
+      double amount,
+      String wallet,
+      bool e,
+    ) => '${day(d)}|$title|${roundMoney(amount)}|$wallet|$e';
+
+    final existing = _tx.values
+        .map(
+          (t) => sig(t.date, t.title, t.amount, t.paymentMethod, t.isExpense),
+        )
+        .toSet();
+    final catKeys = _cat.values
+        .map((c) => '${c.isExpense}|${c.name.toLowerCase()}')
+        .toSet();
+    final walletNames = _wallet.values.map((w) => w.name.toLowerCase()).toSet();
+
+    var imported = 0;
+    var skipped = parsed.invalidRows;
+    for (final row in parsed.rows) {
+      final key = sig(
+        row.date,
+        row.title,
+        row.amount,
+        row.wallet,
+        row.isExpense,
+      );
+      if (!existing.add(key)) {
+        skipped++;
+        continue;
+      }
+      if (catKeys.add('${row.isExpense}|${row.category.toLowerCase()}')) {
+        await _cat.add(
+          CategoryItem(
+            id: newId(),
+            name: row.category,
+            isExpense: row.isExpense,
+          ),
+        );
+      }
+      if (walletNames.add(row.wallet.toLowerCase())) {
+        await _wallet.add(WalletItem(id: newId(), name: row.wallet));
+      }
+      await _tx.add(
+        Transaction(
+          id: newId(),
+          title: row.title,
+          amount: row.amount,
+          date: row.date,
+          isExpense: row.isExpense,
+          category: row.category,
+          paymentMethod: row.wallet,
+          note: row.note,
+        ),
+      );
+      imported++;
+    }
+
+    provider.reloadAll();
+    return ImportSummary(imported, skipped);
+  }
+}

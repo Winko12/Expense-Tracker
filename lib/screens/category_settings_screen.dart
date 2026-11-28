@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../logic/money.dart';
 import '../models/category_item.dart';
 import '../providers/expense_provider.dart';
 
@@ -45,29 +46,35 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
         ),
         actions: [
           CupertinoDialogAction(
-            child: const Text('Cancel'),
+            child: Text(provider.t('Cancel')),
             onPressed: () => Navigator.pop(ctx),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
-            onPressed: () {
-              if (controller.text.trim().isEmpty) return;
-              if (existingCategory != null) {
-                provider.updateCategory(
-                  existingCategory,
-                  controller.text.trim(),
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              final ok = existingCategory != null
+                  ? await provider.updateCategory(existingCategory, name)
+                  : await provider.addCategory(
+                      CategoryItem(
+                        id: newId(),
+                        name: name,
+                        isExpense: _isExpense,
+                      ),
+                    );
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      provider.t('This category name already exists'),
+                    ),
+                  ),
                 );
-              } else {
-                final newCat = CategoryItem(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  name: controller.text.trim(),
-                  isExpense: _isExpense,
-                );
-                provider.addCategory(newCat);
               }
-              Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: Text(provider.t('Save')),
           ),
         ],
       ),
@@ -160,13 +167,25 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
               key: Key(cat.id),
               direction: DismissDirection.endToStart,
               confirmDismiss: (direction) async {
+                if (!provider.canDeleteCategory(cat)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        provider.t('This category cannot be deleted.'),
+                      ),
+                    ),
+                  );
+                  return false;
+                }
                 return await showCupertinoDialog<bool>(
                   context: context,
                   builder: (ctx) => CupertinoAlertDialog(
                     title: Text(provider.t('Are you sure?')),
                     content: Padding(
                       padding: const EdgeInsets.only(top: 8.0),
-                      child: Text(provider.t('This action cannot be undone.')),
+                      child: Text(
+                        provider.t('Items using it will move to another one.'),
+                      ),
                     ),
                     actions: [
                       CupertinoDialogAction(

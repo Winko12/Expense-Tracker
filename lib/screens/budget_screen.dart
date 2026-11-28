@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../services/pdf_service.dart'; // Extracted!
 import '../widgets/budget/budget_components.dart'; // Extracted!
+import '../logic/money.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -101,7 +102,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   },
                   onValueChanged: (val) {
                     provider.updateSavings(
-                      double.tryParse(_savingsController.text) ?? 0,
+                      parseAmount(_savingsController.text) ?? 0,
                       val!,
                     );
                   },
@@ -128,7 +129,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ),
                     ),
                     onChanged: (val) => provider.updateSavings(
-                      double.tryParse(val) ?? 0,
+                      parseAmount(val) ?? 0,
                       provider.isSavingsPercentage,
                     ),
                   ),
@@ -256,9 +257,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ),
                     ),
                     trailing: Text(
-                      DateFormat(
-                        'MMM dd, yyyy',
-                      ).format(provider.budgetStartDate),
+                      DateFormat('MMM dd, yyyy')
+                          .format(provider.budgetStartDate),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,

@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
-import '../models/debt_item.dart';
+import '../logic/money.dart';
 import '../models/wallet_item.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/common/transfer_bottom_sheet.dart';
 
 class WalletSettingsScreen extends StatelessWidget {
   const WalletSettingsScreen({super.key});
@@ -16,7 +17,6 @@ class WalletSettingsScreen extends StatelessWidget {
     BuildContext context,
     ExpenseProvider provider, {
     WalletItem? existingWallet,
-    DebtItem? existingDebt,
   }) {
     final controller = TextEditingController(text: existingWallet?.name ?? '');
 
@@ -24,7 +24,7 @@ class WalletSettingsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
         title: Text(
-          provider.t(existingDebt != null ? 'Edit Wallet' : 'Add Wallet'),
+          provider.t(existingWallet != null ? 'Edit Wallet' : 'Add Wallet'),
         ),
         content: Padding(
           padding: const EdgeInsets.only(top: 10.0),
@@ -36,26 +36,31 @@ class WalletSettingsScreen extends StatelessWidget {
         ),
         actions: [
           CupertinoDialogAction(
-            child: const Text('Cancel'),
+            child: Text(provider.t('Cancel')),
             onPressed: () => Navigator.pop(ctx),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
-            onPressed: () {
-              if (controller.text.trim().isEmpty) return;
-              if (existingWallet != null) {
-                provider.updateWallet(existingWallet, controller.text.trim());
-              } else {
-                provider.addWallet(
-                  WalletItem(
-                    id: DateTime.now().millisecondsSinceEpoch.toString(),
-                    name: controller.text.trim(),
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              final ok = existingWallet != null
+                  ? await provider.updateWallet(existingWallet, name)
+                  : await provider.addWallet(
+                      WalletItem(id: newId(), name: name),
+                    );
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!ok && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      provider.t('This wallet name already exists'),
+                    ),
                   ),
                 );
               }
-              Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: Text(provider.t('Save')),
           ),
         ],
       ),
@@ -101,6 +106,14 @@ class WalletSettingsScreen extends StatelessWidget {
           ),
           actions: [
             IconButton(
+              tooltip: provider.t('Transfer Between Wallets'),
+              icon: const Icon(
+                CupertinoIcons.arrow_right_arrow_left,
+                color: Colors.blue,
+              ),
+              onPressed: () => showTransferBottomSheet(context, provider),
+            ),
+            IconButton(
               icon: const Icon(CupertinoIcons.add, color: Colors.blue),
               onPressed: () => _showWalletDialog(context, provider),
             ),
@@ -122,10 +135,26 @@ class WalletSettingsScreen extends StatelessWidget {
               key: Key(walletObj.id),
               direction: DismissDirection.endToStart,
               confirmDismiss: (direction) async {
+                if (!provider.canDeleteWallet(walletObj)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        provider.t('The last wallet cannot be deleted.'),
+                      ),
+                    ),
+                  );
+                  return false;
+                }
                 return await showCupertinoDialog<bool>(
                   context: context,
                   builder: (ctx) => CupertinoAlertDialog(
                     title: Text(provider.t('Are you sure?')),
+                    content: Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text(
+                        provider.t('Items using it will move to another one.'),
+                      ),
+                    ),
                     actions: [
                       CupertinoDialogAction(
                         child: Text(provider.t('Cancel')),

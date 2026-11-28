@@ -6,13 +6,20 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../logic/csv_import.dart';
 import '../providers/expense_provider.dart';
+import '../services/backup_codec.dart';
+import '../services/backup_service.dart';
+import 'category_budgets_screen.dart';
 import 'category_settings_screen.dart';
+import 'goals_screen.dart';
+import 'recurring_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -21,10 +28,16 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     ExpenseProvider provider,
   ) async {
-    final transactions = provider.transactions;
-    if (transactions.isEmpty) return;
+    // Transfers only move money between wallets, they are not part of a report.
+    final transactions = provider.transactions
+        .where((tx) => !tx.isTransfer)
+        .toList();
+    if (transactions.isEmpty) {
+      _snack(context, provider.t('Nothing to export'));
+      return;
+    }
     List<List<dynamic>> csvData = [
-      ['Date', 'Title', 'Category', 'Wallet', 'Type', 'Amount'],
+      ['Date', 'Title', 'Category', 'Wallet', 'Type', 'Amount', 'Note'],
     ];
     for (var tx in transactions) {
       csvData.add([
@@ -34,12 +47,14 @@ class SettingsScreen extends StatelessWidget {
         tx.paymentMethod,
         tx.isExpense ? 'Expense' : 'Income',
         tx.amount,
+        tx.note,
       ]);
     }
     String csvString = Csv().encode(csvData);
     final directory = await getTemporaryDirectory();
     final path = '${directory.path}/My_Expenses_Report.csv';
-    await File(path).writeAsString(csvString);
+    // BOM so Excel opens Burmese text correctly.
+    await File(path).writeAsString('\uFEFF$csvString');
     if (!context.mounted) return;
     final box = context.findRenderObject() as RenderBox?;
     await SharePlus.instance.share(
@@ -73,7 +88,7 @@ class SettingsScreen extends StatelessWidget {
               provider.clearAllData();
               Navigator.pop(ctx);
             },
-            child: const Text('Delete All'),
+            child: Text(provider.t('Delete All')),
           ),
         ],
       ),
@@ -108,12 +123,194 @@ class SettingsScreen extends StatelessWidget {
               }
               Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: Text(provider.t('Save')),
           ),
         ],
       ),
     );
   }
+
+  void _snack(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // ---------- App lock ----------
+  Future<void> _toggleAppLock(
+    BuildContext context,
+    ExpenseProvider provider,
+    bool enable,
+  ) async {
+    final auth = LocalAuthentication();
+    try {
+      if (!await auth.isDeviceSupported()) {
+        if (context.mounted) {
+          _snack(
+            context,
+            provider.t('Set up a screen lock on your device first.'),
+          );
+        }
+        return;
+      }
+      // Both turning the lock on and off requires authentication.
+      final ok = await auth.authenticate(
+        localizedReason: provider.t('Authenticate to turn on App Lock'),
+      );
+      if (ok) provider.setAppLockEnabled(enable);
+    } catch (_) {
+      // cancelled or failed: keep the current setting
+    }
+  }
+
+  // ---------- Daily reminder ----------
+  Future<void> _toggleReminder(
+    BuildContext context,
+    ExpenseProvider provider,
+    bool enable,
+  ) async {
+    final ok = await provider.setReminderEnabled(enable);
+    if (!ok && context.mounted) {
+      _snack(
+        context,
+        provider.t('Notifications are blocked. Allow them in system settings.'),
+      );
+    }
+  }
+
+  void _pickReminderTime(BuildContext context, ExpenseProvider provider) {
+    var picked = DateTime(
+      2000,
+      1,
+      1,
+      provider.reminderHour,
+      provider.reminderMinute,
+    );
+    showCupertinoModalPopup(
+      context: context,
+      builder: (ctx) => Container(
+        height: 300,
+        color: CupertinoColors.systemBackground.resolveFrom(ctx),
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: CupertinoButton(
+                child: Text(provider.t('Done')),
+                onPressed: () {
+                  provider.updateReminderTime(picked.hour, picked.minute);
+                  Navigator.pop(ctx);
+                },
+              ),
+            ),
+            Expanded(
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.time,
+                initialDateTime: picked,
+                onDateTimeChanged: (value) => picked = value,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------- Backup / restore / import ----------
+  Future<void> _exportBackup(
+    BuildContext context,
+    ExpenseProvider provider,
+  ) async {
+    try {
+      final file = await BackupService.createBackupFile();
+      if (!context.mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          text: provider.t('Here is my backup'),
+          sharePositionOrigin: box != null
+              ? box.localToGlobal(Offset.zero) & box.size
+              : null,
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) _snack(context, provider.t('Invalid file'));
+    }
+  }
+
+  Future<void> _restoreBackup(
+    BuildContext context,
+    ExpenseProvider provider,
+  ) async {
+    final text = await BackupService.pickTextFile();
+    if (text == null || !context.mounted) return;
+    final BackupData data;
+    try {
+      data = BackupCodec.decode(text);
+    } catch (_) {
+      _snack(context, provider.t('Invalid file'));
+      return;
+    }
+    final choice = await showCupertinoDialog<String>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(provider.t('Restore Backup (JSON)')),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8.0),
+          child: Text(
+            '${provider.t('Merge keeps your current data and adds the new items.')}\n\n'
+            '${provider.t('Replace deletes your current data first.')}',
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            child: Text(provider.t('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+          ),
+          CupertinoDialogAction(
+            child: Text(provider.t('Merge')),
+            onPressed: () => Navigator.pop(ctx, 'merge'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            child: Text(provider.t('Replace')),
+            onPressed: () => Navigator.pop(ctx, 'replace'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    final summary = await BackupService.restore(
+      data,
+      replace: choice == 'replace',
+      provider: provider,
+    );
+    if (!context.mounted) return;
+    _snack(context, _summaryText(provider, summary));
+  }
+
+  Future<void> _importCsv(
+    BuildContext context,
+    ExpenseProvider provider,
+  ) async {
+    final text = await BackupService.pickTextFile();
+    if (text == null || !context.mounted) return;
+    final CsvImportResult parsed;
+    try {
+      parsed = parseTransactionsCsv(text);
+    } catch (_) {
+      _snack(context, provider.t('Invalid file'));
+      return;
+    }
+    final summary = await BackupService.importCsv(parsed, provider);
+    if (!context.mounted) return;
+    _snack(context, _summaryText(provider, summary));
+  }
+
+  String _summaryText(ExpenseProvider provider, ImportSummary s) =>
+      '${provider.t('Import complete')}: ${provider.t('Imported')} ${s.imported}, '
+      '${provider.t('Skipped')} ${s.skipped}';
 
   // NEW: Open Telegram Function
   Future<void> _launchTelegram() async {
@@ -201,6 +398,69 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.chart_bar_alt_fill,
+                iconColor: Colors.redAccent,
+                title: provider.t('Category Budgets'),
+                onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                    builder: (context) => const CategoryBudgetsScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.flag_fill,
+                iconColor: Colors.teal,
+                title: provider.t('Savings Goals'),
+                onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(builder: (context) => const GoalsScreen()),
+                ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.arrow_2_circlepath,
+                iconColor: Colors.indigo,
+                title: provider.t('Recurring Transactions'),
+                onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                    builder: (context) => const RecurringScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildSwitchTile(
+                icon: CupertinoIcons.bell_fill,
+                iconColor: Colors.pink,
+                title: provider.t('Daily Reminder'),
+                value: provider.reminderEnabled,
+                onChanged: (v) => _toggleReminder(context, provider, v),
+              ),
+              if (provider.reminderEnabled) ...[
+                const Divider(height: 0, indent: 56),
+                _buildIOSListTile(
+                  icon: CupertinoIcons.clock_fill,
+                  iconColor: Colors.blueGrey,
+                  title: provider.t('Reminder Time'),
+                  trailingText: TimeOfDay(
+                    hour: provider.reminderHour,
+                    minute: provider.reminderMinute,
+                  ).format(context),
+                  onTap: () => _pickReminderTime(context, provider),
+                ),
+              ],
+              const Divider(height: 0, indent: 56),
+              _buildSwitchTile(
+                icon: CupertinoIcons.lock_fill,
+                iconColor: Colors.grey,
+                title: provider.t('App Lock'),
+                value: provider.appLockEnabled,
+                onChanged: (v) => _toggleAppLock(context, provider, v),
+              ),
             ],
           ),
         ).animate().fade(delay: 50.ms).slideY(begin: 0.1, end: 0),
@@ -231,6 +491,27 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: Colors.teal,
                 title: provider.t('Export Data (CSV)'),
                 onTap: () => _exportAndShareCSV(context, provider),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.cloud_upload_fill,
+                iconColor: Colors.blue,
+                title: provider.t('Export Backup (JSON)'),
+                onTap: () => _exportBackup(context, provider),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.cloud_download_fill,
+                iconColor: Colors.cyan,
+                title: provider.t('Restore Backup (JSON)'),
+                onTap: () => _restoreBackup(context, provider),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.doc_text_fill,
+                iconColor: Colors.brown,
+                title: provider.t('Import CSV'),
+                onTap: () => _importCsv(context, provider),
               ),
               const Divider(height: 0, indent: 56),
               _buildIOSListTile(
@@ -272,6 +553,31 @@ class SettingsScreen extends StatelessWidget {
           ),
         ).animate().fade(delay: 250.ms).slideY(begin: 0.1, end: 0),
       ],
+    );
+  }
+
+  Widget _buildSwitchTile({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: iconColor,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: Colors.white, size: 18),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+      ),
+      trailing: CupertinoSwitch(value: value, onChanged: onChanged),
     );
   }
 

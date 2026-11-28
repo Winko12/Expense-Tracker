@@ -24,13 +24,16 @@ class TransactionAdapter extends TypeAdapter<Transaction> {
       isExpense: fields[4] as bool,
       category: fields[5] as String,
       paymentMethod: fields[6] as String,
+      isTransfer: fields[7] == null ? false : fields[7] as bool,
+      note: fields[8] == null ? '' : fields[8] as String,
+      receiptPath: fields[9] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Transaction obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -44,7 +47,13 @@ class TransactionAdapter extends TypeAdapter<Transaction> {
       ..writeByte(5)
       ..write(obj.category)
       ..writeByte(6)
-      ..write(obj.paymentMethod);
+      ..write(obj.paymentMethod)
+      ..writeByte(7)
+      ..write(obj.isTransfer)
+      ..writeByte(8)
+      ..write(obj.note)
+      ..writeByte(9)
+      ..write(obj.receiptPath);
   }
 
   @override

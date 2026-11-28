@@ -7,7 +7,10 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/stats_filter.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/stats/trend_chart.dart';
+import '../widgets/stats/wallet_trend_card.dart';
 import 'category_transactions_screen.dart';
 
 class StatsScreen extends StatefulWidget {
@@ -54,28 +57,28 @@ class _StatsScreenState extends State<StatsScreen> {
         actions: [
           CupertinoActionSheetAction(
             onPressed: () {
-              provider.setStatsFilterMode('This Month');
+              provider.setStatsFilterMode(StatsFilter.thisMonth);
               Navigator.pop(context);
             },
             child: Text(provider.t('This Month')),
           ),
           CupertinoActionSheetAction(
             onPressed: () {
-              provider.setStatsFilterMode('Last 30 Days');
+              provider.setStatsFilterMode(StatsFilter.last30Days);
               Navigator.pop(context);
             },
             child: Text(provider.t('Last 30 Days')),
           ),
           CupertinoActionSheetAction(
             onPressed: () {
-              provider.setStatsFilterMode('Budget Cycle');
+              provider.setStatsFilterMode(StatsFilter.budgetCycle);
               Navigator.pop(context);
             },
             child: Text(provider.t('Budget Cycle')),
           ),
           CupertinoActionSheetAction(
             onPressed: () {
-              provider.setStatsFilterMode('All Time');
+              provider.setStatsFilterMode(StatsFilter.allTime);
               Navigator.pop(context);
             },
             child: Text(provider.t('All Time')),
@@ -92,7 +95,7 @@ class _StatsScreenState extends State<StatsScreen> {
               );
               if (picked != null) {
                 provider.setStatsFilterMode(
-                  'Custom Range',
+                  StatsFilter.customRange,
                   customRange: picked,
                 );
               }
@@ -136,12 +139,12 @@ class _StatsScreenState extends State<StatsScreen> {
             ? provider.statsTotalExpense
             : provider.statsTotalIncome;
 
-        String dateText = provider.t(provider.statsFilterMode);
-        if (provider.statsFilterMode == 'Custom Range' &&
+        String dateText = provider.t(provider.statsFilterMode.label);
+        if (provider.statsFilterMode == StatsFilter.customRange &&
             provider.statsDateRange != null) {
           dateText =
               '${DateFormat('MMM dd').format(provider.statsDateRange!.start)} - ${DateFormat('MMM dd').format(provider.statsDateRange!.end)}';
-        } else if (provider.statsFilterMode == 'Budget Cycle') {
+        } else if (provider.statsFilterMode == StatsFilter.budgetCycle) {
           // Show the exact dates of the Budget Cycle!
           dateText =
               '${DateFormat('MMM dd').format(provider.budgetStartDate)} - ${DateFormat('MMM dd').format(provider.budgetEndDate)}';
@@ -307,6 +310,30 @@ class _StatsScreenState extends State<StatsScreen> {
             ),
 
             // ==========================================
+            // 2b. INCOME vs EXPENSE TREND (last 6 months)
+            // ==========================================
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: TrendChart(
+                  data: provider.monthlyTrend(months: 6),
+                  title:
+                      '${provider.t('Trend')} • ${provider.t('Last 6 Months')}',
+                  incomeLabel: provider.t('Income'),
+                  expenseLabel: provider.t('Expense'),
+                ).animate().fade(delay: 350.ms),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: WalletTrendCard(provider: provider)
+                    .animate()
+                    .fade(delay: 400.ms),
+              ),
+            ),
+
+            // ==========================================
             // 3. CATEGORY LIST
             // ==========================================
             if (categoryData.isEmpty)
@@ -323,9 +350,8 @@ class _StatsScreenState extends State<StatsScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                ).copyWith(bottom: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 20)
+                    .copyWith(bottom: 20),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final entry = categoryData.entries.elementAt(index);

@@ -1,0 +1,66 @@
+import 'package:hive/hive.dart';
+
+part 'recurring_item.g.dart';
+
+/// A transaction that repeats (salary, rent, subscriptions...).
+/// Due occurrences are turned into normal transactions by the provider.
+@HiveType(typeId: 4) // Transaction=0, Category=1, Debt=2, Wallet=3
+class RecurringItem extends HiveObject {
+  @HiveField(0)
+  String id;
+
+  @HiveField(1)
+  String title;
+
+  @HiveField(2)
+  double amount;
+
+  @HiveField(3)
+  bool isExpense;
+
+  @HiveField(4)
+  String category;
+
+  @HiveField(5)
+  String paymentMethod;
+
+  /// 0 = weekly, 1 = monthly
+  @HiveField(6)
+  int frequency;
+
+  @HiveField(7)
+  DateTime startDate;
+
+  /// Date of the most recent occurrence that was already generated.
+  @HiveField(8)
+  DateTime? lastGenerated;
+
+  @HiveField(9, defaultValue: true)
+  bool isActive;
+
+  RecurringItem({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.isExpense,
+    required this.category,
+    required this.paymentMethod,
+    required this.frequency,
+    required this.startDate,
+    this.lastGenerated,
+    this.isActive = true,
+  });
+
+  RecurringItem copy() => RecurringItem(
+    id: id,
+    title: title,
+    amount: amount,
+    isExpense: isExpense,
+    category: category,
+    paymentMethod: paymentMethod,
+    frequency: frequency,
+    startDate: startDate,
+    lastGenerated: lastGenerated,
+    isActive: isActive,
+  );
+}

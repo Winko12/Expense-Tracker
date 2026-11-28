@@ -16,10 +16,7 @@ class WalletItemAdapter extends TypeAdapter<WalletItem> {
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    return WalletItem(
-      id: fields[0] as String,
-      name: fields[1] as String,
-    );
+    return WalletItem(id: fields[0] as String, name: fields[1] as String);
   }
 
   @override

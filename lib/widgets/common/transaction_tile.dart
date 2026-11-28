@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -27,6 +29,8 @@ class TransactionTile extends StatelessWidget {
         return Icons.movie_rounded;
       case 'Salary':
         return Icons.work_rounded;
+      case 'Transfer':
+        return Icons.swap_horiz_rounded;
       default:
         return Icons.category_rounded;
     }
@@ -42,7 +46,7 @@ class TransactionTile extends StatelessWidget {
       context: context,
       builder: (context) => CupertinoActionSheet(
         title: Text(
-          tx.title,
+          provider.displayTitle(tx),
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
         message: Column(
@@ -69,6 +73,23 @@ class TransactionTile extends StatelessWidget {
               '${provider.t('Wallet')}: ${tx.paymentMethod}',
               style: const TextStyle(fontSize: 16),
             ),
+            if (tx.note.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(tx.note, style: const TextStyle(fontSize: 15)),
+            ],
+            if (tx.receiptPath != null &&
+                File(tx.receiptPath!).existsSync()) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(
+                  File(tx.receiptPath!),
+                  height: 180,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ],
           ],
         ),
         cancelButton: CupertinoActionSheetAction(
@@ -85,7 +106,9 @@ class TransactionTile extends StatelessWidget {
       symbol: '${provider.currencySymbol} ',
       decimalDigits: 0,
     );
-    final color = tx.isExpense
+    final color = tx.isTransfer
+        ? const Color(0xFF8E8E93)
+        : tx.isExpense
         ? const Color(0xFFFF3B30)
         : const Color(0xFF34C759);
 
@@ -115,79 +138,109 @@ class TransactionTile extends StatelessWidget {
           ),
         );
       },
-      onDismissed: (_) => provider.deleteTransaction(tx),
-      child: GestureDetector(
-        // CLICKING THE TEXT/ROW OPENS EDIT
-        onTap: () => Navigator.push(
-          context,
-          CupertinoPageRoute(
-            fullscreenDialog: true,
-            builder: (context) => AddTransactionScreen(existingTransaction: tx),
-          ),
-        ),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF1C1C1E)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+      onDismissed: (_) async {
+        // The tile is gone after this callback, so grab the messenger now.
+        final messenger = ScaffoldMessenger.of(context);
+        final removed = await provider.deleteTransaction(tx);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(provider.t('Transaction deleted')),
+              action: SnackBarAction(
+                label: provider.t('Undo'),
+                onPressed: () => provider.restoreTransactions(removed),
               ),
-            ],
-          ),
-          child: Row(
-            children: [
-              // CLICKING THE ICON OPENS VIEW DETAILS
-              GestureDetector(
-                onTap: () => _showViewDetails(context),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    _getCategoryIcon(tx.category),
-                    color: color,
-                    size: 24,
+            ),
+          );
+      },
+      child: Semantics(
+        button: true,
+        label:
+            '${provider.displayTitle(tx)}, '
+            '${provider.t(tx.isExpense ? 'Expense' : 'Income')}, '
+            '${format.format(tx.amount)}, '
+            '${DateFormat('MMM dd').format(tx.date)}',
+        excludeSemantics: true,
+        child: GestureDetector(
+          // CLICKING THE ROW OPENS EDIT (transfers can only be viewed)
+          onTap: () => tx.isTransfer
+              ? _showViewDetails(context)
+              : Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                    fullscreenDialog: true,
+                    builder: (context) =>
+                        AddTransactionScreen(existingTransaction: tx),
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tx.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF1C1C1E)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.03),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                // CLICKING THE ICON OPENS VIEW DETAILS
+                GestureDetector(
+                  onTap: () => _showViewDetails(context),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      _getCategoryIcon(tx.category),
+                      color: color,
+                      size: 24,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        provider.displayTitle(tx),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${tx.paymentMethod} • ${DateFormat('MMM dd').format(tx.date)}',
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '${tx.paymentMethod} • ${DateFormat('MMM dd').format(tx.date)}',
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Text(
-                '${tx.isExpense ? '- ' : '+ '}${format.format(tx.amount)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                  color: color,
+                Text(
+                  '${tx.isExpense ? '- ' : '+ '}${format.format(tx.amount)}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                    color: color,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

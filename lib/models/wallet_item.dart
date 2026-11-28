@@ -11,4 +11,6 @@ class WalletItem extends HiveObject {
   String name;
 
   WalletItem({required this.id, required this.name});
+
+  WalletItem copy() => WalletItem(id: id, name: name);
 }

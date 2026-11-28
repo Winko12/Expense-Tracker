@@ -1,18 +1,29 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../logic/money.dart';
+import '../services/receipt_service.dart';
 import '../models/transaction.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/common/ios_form_elements.dart'; // IMPORT EXTRACTED WIDGETS!
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? existingTransaction;
-  const AddTransactionScreen({super.key, this.existingTransaction});
+  const AddTransactionScreen({
+    super.key,
+    this.existingTransaction,
+    this.initialIsExpense,
+  });
+
+  /// Used by the home-screen shortcuts ("Add expense" / "Add income").
+  final bool? initialIsExpense;
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -21,32 +32,37 @@ class AddTransactionScreen extends StatefulWidget {
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
+  final _noteController = TextEditingController();
+  String? _receiptPath;
+  String? _originalReceipt;
+  bool _saved = false;
   DateTime _selectedDate = DateTime.now();
   bool _isExpense = true;
   String _selectedCategory = 'Food';
   String _selectedPaymentMethod = 'Cash';
   double _liveAmount = 0.0; // NEW
 
-  // final List<String> _paymentMethods = [
-  //   'Cash',
-  //   'KBZPay',
-  //   'AYA Pay',
-  //   'CB Pay',
-  //   'Bank Transfer',
-  // ];
-
   @override
   void initState() {
     super.initState();
+    if (widget.initialIsExpense != null) {
+      _isExpense = widget.initialIsExpense!;
+      _selectedCategory = '';
+    }
     if (widget.existingTransaction != null) {
       final tx = widget.existingTransaction!;
       _titleController.text = tx.title;
-      _amountController.text = tx.amount.toString();
+      _amountController.text = tx.amount == tx.amount.roundToDouble()
+          ? tx.amount.toInt().toString()
+          : tx.amount.toString();
       _selectedDate = tx.date;
       _isExpense = tx.isExpense;
       _selectedCategory = tx.category;
       _selectedPaymentMethod = tx.paymentMethod;
       _liveAmount = tx.amount;
+      _noteController.text = tx.note;
+      _receiptPath = tx.receiptPath;
+      _originalReceipt = tx.receiptPath;
     }
   }
 
@@ -54,14 +70,34 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
+    _noteController.dispose();
+    // A photo that was picked but never saved would stay on disk forever.
+    if (!_saved && _receiptPath != _originalReceipt) {
+      ReceiptService.delete(_receiptPath);
+    }
     super.dispose();
   }
 
   Future<void> _saveTransaction() async {
     final provider = Provider.of<ExpenseProvider>(context, listen: false);
     final enteredTitle = _titleController.text.trim();
-    final enteredAmount = double.tryParse(_amountController.text);
-    if (enteredTitle.isEmpty || enteredAmount == null || enteredAmount <= 0) {
+    final enteredAmount = parseAmount(_amountController.text);
+    // Tell the user what is wrong instead of silently doing nothing.
+    final String? problem = enteredTitle.isEmpty
+        ? 'Please enter a title'
+        : (enteredAmount == null || enteredAmount <= 0)
+        ? 'Please enter a valid amount'
+        : null;
+    if (problem != null || enteredAmount == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(provider.t(problem ?? 'Please enter a valid amount')),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       return;
     }
 
@@ -73,25 +109,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       tx.isExpense = _isExpense;
       tx.category = _selectedCategory;
       tx.paymentMethod = _selectedPaymentMethod;
-      tx.save();
-      provider.loadTransactions();
+      tx.note = _noteController.text.trim();
+      tx.receiptPath = _receiptPath;
+      await provider.updateTransaction(tx);
+      if (_originalReceipt != _receiptPath) {
+        await ReceiptService.delete(_originalReceipt);
+      }
     } else {
       final newTx = Transaction(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: newId(),
         title: enteredTitle,
         amount: enteredAmount,
         date: _selectedDate,
         isExpense: _isExpense,
         category: _selectedCategory,
         paymentMethod: _selectedPaymentMethod,
+        note: _noteController.text.trim(),
+        receiptPath: _receiptPath,
       );
       await provider.addTransaction(newTx);
-
-      // await Provider.of<ExpenseProvider>(
-      //   context,
-      //   listen: false,
-      // ).addTransaction(newTx);
     }
+    _saved = true;
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -101,6 +139,117 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ),
     );
     Navigator.pop(context);
+  }
+
+  Future<void> _pickReceipt(ImageSource source) async {
+    try {
+      final path = await ReceiptService.pick(source);
+      if (path == null) return;
+      // Replacing an unsaved photo: remove the previous unsaved one.
+      if (_receiptPath != null && _receiptPath != _originalReceipt) {
+        await ReceiptService.delete(_receiptPath);
+      }
+      if (mounted) setState(() => _receiptPath = path);
+    } catch (_) {
+      // permission refused or picker unavailable: nothing to do
+    }
+  }
+
+  Widget _buildNoteAndReceipt(ExpenseProvider provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final path = _receiptPath;
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: TextField(
+            controller: _noteController,
+            maxLines: 3,
+            minLines: 1,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              icon: const Icon(
+                CupertinoIcons.text_alignleft,
+                color: Colors.grey,
+              ),
+              hintText: provider.t('Notes'),
+            ),
+          ),
+        ),
+        Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: path == null
+              ? Row(
+                  children: [
+                    const Icon(CupertinoIcons.paperclip, color: Colors.grey),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        provider.t('Receipt'),
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: provider.t('Take photo'),
+                      icon: const Icon(
+                        CupertinoIcons.camera,
+                        color: Colors.blue,
+                      ),
+                      onPressed: () => _pickReceipt(ImageSource.camera),
+                    ),
+                    IconButton(
+                      tooltip: provider.t('Choose from gallery'),
+                      icon: const Icon(
+                        CupertinoIcons.photo,
+                        color: Colors.blue,
+                      ),
+                      onPressed: () => _pickReceipt(ImageSource.gallery),
+                    ),
+                  ],
+                )
+              : Stack(
+                  alignment: Alignment.topRight,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(
+                        File(path),
+                        height: 160,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox(
+                          height: 80,
+                          child: Center(
+                            child: Icon(Icons.broken_image_outlined),
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: provider.t('Remove'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                      ),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      onPressed: () => setState(() => _receiptPath = null),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -194,14 +343,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 child: CupertinoSlidingSegmentedControl<bool>(
                   groupValue: _isExpense,
-                  children: const {
+                  children: {
                     true: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Text('Expense'),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(provider.t('Expense')),
                     ),
                     false: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Text('Income'),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(provider.t('Income')),
                     ),
                   },
                   onValueChanged: (val) => setState(() => _isExpense = val!),
@@ -226,26 +375,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 onSelected: (String selection) {
                   _titleController.text = selection; // Auto-fill!
                 },
-                fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
-                  // If the user isn't using auto-suggest, keep tracking what they type manually
-                  _titleController.text = controller.text;
-                  controller.addListener(() {
-                    _titleController.text = controller.text;
-                  });
+                fieldViewBuilder:
+                    (context, controller, focusNode, onEditingComplete) {
+                      // If the user isn't using auto-suggest, keep tracking what they type manually
+                      _titleController.text = controller.text;
+                      controller.addListener(() {
+                        _titleController.text = controller.text;
+                      });
 
-                  // If it's an existing transaction, pre-fill the autocomplete box
-                  if (widget.existingTransaction != null &&
-                      controller.text.isEmpty) {
-                    controller.text = widget.existingTransaction!.title;
-                  }
+                      // If it's an existing transaction, pre-fill the autocomplete box
+                      if (widget.existingTransaction != null &&
+                          controller.text.isEmpty) {
+                        controller.text = widget.existingTransaction!.title;
+                      }
 
-                  return IOSTextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    placeholder: 'Title (e.g. Netflix)',
-                    icon: CupertinoIcons.doc_text,
-                  );
-                },
+                      return IOSTextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        placeholder: 'Title (e.g. Netflix)',
+                        icon: CupertinoIcons.doc_text,
+                      );
+                    },
                 optionsViewBuilder: (context, onSelected, options) {
                   // Beautiful floating suggestions box
                   return Align(
@@ -294,7 +444,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 onChanged: (val) {
                   setState(() {
-                    _liveAmount = double.tryParse(val) ?? 0.0;
+                    _liveAmount = parseAmount(val) ?? 0.0;
                   });
                 },
               ),
@@ -360,14 +510,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 onChanged: (v) => setState(() => _selectedPaymentMethod = v!),
               ),
 
+              // Note + receipt photo
+              _buildNoteAndReceipt(provider),
+
               // iOS Date Picker Button
               GestureDetector(
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
                     initialDate: _selectedDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime.now(),
+                    // Imported or recurring entries can be older / newer than
+                    // the default range; the picker asserts if the initial
+                    // date is outside it.
+                    firstDate: _selectedDate.isBefore(DateTime(2000))
+                        ? _selectedDate
+                        : DateTime(2000),
+                    lastDate: _selectedDate.isAfter(DateTime.now())
+                        ? _selectedDate
+                        : DateTime.now(),
                   );
                   if (picked != null) setState(() => _selectedDate = picked);
                 },
@@ -442,7 +602,22 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                       // If user clicked 'Delete', then we delete and close the screen
                       if (confirm == true) {
-                        provider.deleteTransaction(widget.existingTransaction!);
+                        final messenger = ScaffoldMessenger.of(context);
+                        final removed = await provider.deleteTransaction(
+                          widget.existingTransaction!,
+                        );
+                        messenger
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(provider.t('Transaction deleted')),
+                              action: SnackBarAction(
+                                label: provider.t('Undo'),
+                                onPressed: () =>
+                                    provider.restoreTransactions(removed),
+                              ),
+                            ),
+                          );
                         if (context.mounted) Navigator.pop(context);
                       }
                     },

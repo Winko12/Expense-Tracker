@@ -189,8 +189,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
           children: [
             // Swipeable Pages
             SizedBox(
-              height:
-                  140, // Perfect height to hold the text without taking too much screen space
+              height: 140, // Perfect height to hold the text without taking too much screen space
               child: PageView(
                 controller: _pageController,
                 onPageChanged: (index) => setState(() => _currentPage = index),

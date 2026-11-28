@@ -14,4 +14,6 @@ class CategoryItem extends HiveObject {
   bool isExpense;
 
   CategoryItem({required this.id, required this.name, required this.isExpense});
+
+  CategoryItem copy() => CategoryItem(id: id, name: name, isExpense: isExpense);
 }
