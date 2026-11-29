@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:intl/intl.dart';
 
 import '../providers/expense_provider.dart';
 
@@ -12,10 +11,7 @@ class SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Note: Kept the space after the currency symbol for clean formatting
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),

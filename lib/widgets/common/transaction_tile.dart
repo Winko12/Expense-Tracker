@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 
+import '../../logic/money.dart';
 import '../../models/transaction.dart';
 import '../../providers/expense_provider.dart';
 import '../../screens/add_transaction_screen.dart';
@@ -38,10 +39,8 @@ class TransactionTile extends StatelessWidget {
 
   // NEW: A beautiful iOS-style View Popup!
   void _showViewDetails(BuildContext context) {
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
+    final messenger = ScaffoldMessenger.of(context);
     showCupertinoModalPopup(
       context: context,
       builder: (context) => CupertinoActionSheet(
@@ -92,6 +91,47 @@ class TransactionTile extends StatelessWidget {
             ],
           ],
         ),
+        actions: tx.isTransfer
+            ? null
+            : [
+                CupertinoActionSheetAction(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    await provider.addTransaction(
+                      Transaction(
+                        id: newId(),
+                        title: tx.title,
+                        amount: tx.amount,
+                        date: DateTime.now(),
+                        isExpense: tx.isExpense,
+                        category: tx.category,
+                        paymentMethod: tx.paymentMethod,
+                        note: tx.note,
+                      ),
+                    );
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(provider.t('Added for today'))),
+                    );
+                  },
+                  child: Text(provider.t('Repeat today')),
+                ),
+                CupertinoActionSheetAction(
+                  onPressed: () async {
+                    Navigator.pop(context);
+                    final saved = await provider.saveAsTemplate(tx);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          provider.t(
+                            saved ? 'Template saved' : 'Already in templates',
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: Text(provider.t('Save as Template')),
+                ),
+              ],
         cancelButton: CupertinoActionSheetAction(
           onPressed: () => Navigator.pop(context),
           child: Text(provider.t('Close')),
@@ -102,10 +142,7 @@ class TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
     final color = tx.isTransfer
         ? const Color(0xFF8E8E93)
         : tx.isExpense

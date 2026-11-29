@@ -229,5 +229,63 @@ class AppStrings {
     'Edit Debt': 'အကြွေးပြင်ရန်',
     'Select Time Range': 'အချိန်ကာလရွေးပါ',
     'Total': 'စုစုပေါင်း',
+    'Filled from your history': 'သင့်မှတ်တမ်းအရ ဖြည့်ပေးထားသည်',
+    'Save as Template': 'ပုံစံခွက်အဖြစ်သိမ်းရန်',
+    'Template saved': 'ပုံစံခွက် သိမ်းပြီးပါပြီ',
+    'Already in templates': 'ပုံစံခွက်ထဲ ရှိပြီးသားပါ',
+    'Repeat today': 'ယနေ့ထပ်ထည့်ရန်',
+    'Added for today': 'ယနေ့အတွက် ထည့်ပြီးပါပြီ',
+    'Templates': 'ပုံစံခွက်များ',
+    'Add Now': 'ယခုထည့်ရန်',
+    'No templates yet. Open a transaction and choose Save as Template.': 'ပုံစံခွက် မရှိသေးပါ။ စာရင်းတစ်ခုကိုဖွင့်ပြီး "ပုံစံခွက်အဖြစ်သိမ်းရန်" ကိုရွေးပါ။',
+    'Filter': 'စစ်ထုတ်ရန်',
+    'Reset': 'ပြန်စရန်',
+    'Apply': 'အသုံးချရန်',
+    'All': 'အားလုံး',
+    'Categories': 'အမျိုးအစားများ',
+    'Wallets': 'ပိုက်ဆံအိတ်များ',
+    'Min amount': 'အနည်းဆုံးပမာဏ',
+    'Max amount': 'အများဆုံးပမာဏ',
+    'Date range': 'ရက်အပိုင်းအခြား',
+    'Any date': 'ရက်စွဲအားလုံး',
+    'Available to budget': 'ဘတ်ဂျက်ချနိုင်သောငွေ',
+    'Allocated': 'ခွဲဝေပြီး',
+    'Unallocated': 'မခွဲဝေရသေးသော',
+    'You have allocated more than you can spend.':
+        'သုံးနိုင်သည်ထက် ပိုမိုခွဲဝေထားပါသည်။',
+    'Carry over unused': 'မသုံးဖြစ်သည်ကို နောက်ကာလသို့ လွှဲရန်',
+    'Carried over': 'လွှဲပြောင်းလာသည်',
+    'Privacy Mode': 'ကိုယ်ရေးလုံခြုံမှုမုဒ်',
+    'Block Screenshots': 'ဖန်သားပြင်ပုံရိုက်ခြင်း ပိတ်ရန်',
+    'Auto-lock': 'အလိုအလျောက်လော့ခ်',
+    'Immediately': 'ချက်ချင်း',
+    '30 seconds': 'စက္ကန့် ၃၀',
+    '1 minute': '၁ မိနစ်',
+    '5 minutes': '၅ မိနစ်',
+    '15 minutes': '၁၅ မိနစ်',
+    'Net Worth': 'စုစုပေါင်းပိုင်ဆိုင်မှု',
+    'Insights': 'အချက်အလက်ခွဲခြမ်းစိတ်ဖြာမှု',
+    'At this pace your money lasts about {days} more days':
+        'ဒီနှုန်းအတိုင်းဆိုရင် ကျန်ငွေက နောက်ထပ် ရက် {days} လောက်ပဲ ခံပါမယ်',
+    'At this pace you will have about {amount} left at the end of the cycle':
+        'ဒီနှုန်းအတိုင်းဆိုရင် ကာလအဆုံးမှာ {amount} လောက် ကျန်နိုင်ပါတယ်',
+    '{name}: {pct}% more than the same days last month ({amount} so far)': '{name}: ပြီးခဲ့သည့်လ တူညီသောရက်များထက် {pct}% ပိုသုံးထားသည် (ယခုထိ {amount})',
+    '{name}: {pct}% less than the same days last month':
+        '{name}: ပြီးခဲ့သည့်လ တူညီသောရက်များထက် {pct}% လျော့သုံးထားသည်',
+    'You spent {pct}% more in the last 7 days than the week before':
+        'လွန်ခဲ့သော ၇ ရက်တွင် ယခင်အပတ်ထက် {pct}% ပိုသုံးထားသည်',
+    'You spent {pct}% less in the last 7 days than the week before':
+        'လွန်ခဲ့သော ၇ ရက်တွင် ယခင်အပတ်ထက် {pct}% လျော့သုံးထားသည်',
+    '"{name}" ({amount}) is much higher than your usual {usual} for this category': '"{name}" ({amount}) သည် ဤအမျိုးအစား၏ ပုံမှန် {usual} ထက် အများကြီးပိုနေသည်',
+    '{name} is {pct}% of this month\'s spending':
+        'ဤလသုံးစွဲမှု၏ {pct}% သည် {name} ဖြစ်သည်',
+    'You are saving {pct}% of this month\'s income':
+        'ဤလဝင်ငွေ၏ {pct}% ကို စုနေသည်',
+    'You are spending more than you earn this month':
+        'ဤလတွင် ရှာတာထက် ပိုသုံးနေသည်',
+    '{days} days without spending this month':
+        'ဤလတွင် ဘာမှမသုံးသော ရက် {days} ရက်ရှိသည်',
+    'Lent': 'ချေးထားသည်',
+    'Borrowed': 'ချေးယူထားသည်',
   };
 }

@@ -4,6 +4,7 @@ import '../models/category_item.dart';
 import '../models/debt_item.dart';
 import '../models/goal_item.dart';
 import '../models/recurring_item.dart';
+import '../models/template_item.dart';
 import '../models/transaction.dart';
 import '../models/wallet_item.dart';
 
@@ -16,6 +17,7 @@ class BackupData {
   final List<DebtItem> debts;
   final List<RecurringItem> recurring;
   final List<GoalItem> goals;
+  final List<TemplateItem> templates;
 
   const BackupData({
     required this.settings,
@@ -25,6 +27,7 @@ class BackupData {
     required this.debts,
     required this.recurring,
     this.goals = const [],
+    this.templates = const [],
   });
 }
 
@@ -49,6 +52,7 @@ class BackupCodec {
     'budgetStartDateMs',
     'budgetDurationDays',
     'categoryBudgets',
+    'categoryRollover',
   ];
 
   static String encode(BackupData d, {DateTime? now}) {
@@ -104,6 +108,18 @@ class BackupCodec {
             'startDate': r.startDate.toIso8601String(),
             'lastGenerated': r.lastGenerated?.toIso8601String(),
             'isActive': r.isActive,
+          },
+      ],
+      'templates': [
+        for (final x in d.templates)
+          {
+            'id': x.id,
+            'title': x.title,
+            'amount': x.amount,
+            'isExpense': x.isExpense,
+            'category': x.category,
+            'paymentMethod': x.paymentMethod,
+            'uses': x.uses,
           },
       ],
       'goals': [
@@ -213,6 +229,18 @@ class BackupCodec {
             isActive: m['isActive'] != false,
           ),
       ],
+      templates: [
+        for (final m in list('templates'))
+          TemplateItem(
+            id: _str(m, 'id'),
+            title: _str(m, 'title'),
+            amount: _num(m, 'amount'),
+            isExpense: _bool(m, 'isExpense'),
+            category: _str(m, 'category'),
+            paymentMethod: _str(m, 'paymentMethod'),
+            uses: m['uses'] is int ? m['uses'] as int : 0,
+          ),
+      ],
       goals: [
         for (final m in list('goals'))
           GoalItem(
@@ -232,7 +260,11 @@ class BackupCodec {
     for (final key in settingKeys) {
       if (!raw.containsKey(key)) continue;
       final value = raw[key];
-      if (key == 'categoryBudgets') {
+      if (key == 'categoryRollover') {
+        if (value is List) {
+          out[key] = <String>[for (final e in value) e.toString()];
+        }
+      } else if (key == 'categoryBudgets') {
         if (value is Map) {
           out[key] = <String, double>{
             for (final e in value.entries)

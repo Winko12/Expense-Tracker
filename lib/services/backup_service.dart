@@ -11,6 +11,7 @@ import '../models/category_item.dart';
 import '../models/debt_item.dart';
 import '../models/goal_item.dart';
 import '../models/recurring_item.dart';
+import '../models/template_item.dart';
 import '../models/transaction.dart';
 import '../models/wallet_item.dart';
 import '../providers/expense_provider.dart';
@@ -32,6 +33,8 @@ class BackupService {
   static Box<WalletItem> get _wallet => Hive.box<WalletItem>('walletsBox');
   static Box<RecurringItem> get _rec => Hive.box<RecurringItem>('recurringBox');
   static Box<GoalItem> get _goal => Hive.box<GoalItem>('goalsBox');
+  static Box<TemplateItem> get _template =>
+      Hive.box<TemplateItem>('templatesBox');
   static Box get _settings => Hive.box('settingsBox');
 
   static String _two(int n) => n.toString().padLeft(2, '0');
@@ -51,6 +54,7 @@ class BackupService {
         debts: _debt.values.toList(),
         recurring: _rec.values.toList(),
         goals: _goal.values.toList(),
+        templates: _template.values.toList(),
       ),
     );
     final dir = await getTemporaryDirectory();
@@ -86,6 +90,7 @@ class BackupService {
       await _debt.clear();
       await _rec.clear();
       await _goal.clear();
+      await _template.clear();
       await _cat.clear();
       await _wallet.clear();
       await _cat.addAll(data.categories.map((e) => e.copy()));
@@ -94,6 +99,7 @@ class BackupService {
       await _debt.addAll(data.debts.map((e) => e.copy()));
       await _rec.addAll(data.recurring.map((e) => e.copy()));
       await _goal.addAll(data.goals.map((e) => e.copy()));
+      await _template.addAll(data.templates.map((e) => e.copy()));
       for (final entry in data.settings.entries) {
         await _settings.put(entry.key, entry.value);
       }
@@ -103,7 +109,8 @@ class BackupService {
           data.transactions.length +
           data.debts.length +
           data.recurring.length +
-          data.goals.length;
+          data.goals.length +
+          data.templates.length;
     } else {
       final catKeys = _cat.values
           .map((c) => '${c.isExpense}|${c.name.toLowerCase()}')
@@ -158,6 +165,15 @@ class BackupService {
       for (final g in data.goals) {
         if (goalIds.add(g.id)) {
           await _goal.add(g.copy());
+          imported++;
+        } else {
+          skipped++;
+        }
+      }
+      final templateIds = _template.values.map((x) => x.id).toSet();
+      for (final x in data.templates) {
+        if (templateIds.add(x.id)) {
+          await _template.add(x.copy());
           imported++;
         } else {
           skipped++;

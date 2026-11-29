@@ -6,6 +6,8 @@ import 'package:expense_tracker/models/category_item.dart';
 import 'package:expense_tracker/models/debt_item.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
+import 'package:expense_tracker/models/template_item.dart';
+import 'package:expense_tracker/logic/tx_filter.dart';
 import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/models/wallet_item.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
@@ -35,7 +37,8 @@ ExpenseProvider _newProvider() => ExpenseProvider()
   ..loadTransactions()
   ..loadDebts()
   ..loadRecurring()
-  ..loadGoals();
+  ..loadGoals()
+  ..loadTemplates();
 
 void main() {
   late Directory dir;
@@ -53,12 +56,15 @@ void main() {
     if (!Hive.isAdapterRegistered(4))
       Hive.registerAdapter(RecurringItemAdapter());
     if (!Hive.isAdapterRegistered(5)) Hive.registerAdapter(GoalItemAdapter());
+    if (!Hive.isAdapterRegistered(6))
+      Hive.registerAdapter(TemplateItemAdapter());
     await Hive.openBox<Transaction>('transactionsBox');
     await Hive.openBox<CategoryItem>('categoriesBox');
     await Hive.openBox<DebtItem>('debtsBox');
     await Hive.openBox<WalletItem>('walletsBox');
     await Hive.openBox<RecurringItem>('recurringBox');
     await Hive.openBox<GoalItem>('goalsBox');
+    await Hive.openBox<TemplateItem>('templatesBox');
     await Hive.openBox('settingsBox');
     p = _newProvider();
   });
@@ -270,5 +276,155 @@ void main() {
     await Hive.box('settingsBox').clear();
     await p.addTransaction(_tx('a', 1));
     expect(_newProvider().onboardingDone, isTrue);
+  });
+
+  test(
+    'suggestions learn from history and ignore removed categories',
+    () async {
+      await p.addTransaction(
+        _tx('a', 1500, category: 'Food', wallet: 'KBZPay'),
+      );
+      final tx = p.transactions.single..title = 'Coffee';
+      await p.updateTransaction(tx);
+      final s = p.suggestFor('coff')!;
+      expect(s.category, 'Food');
+      expect(s.wallet, 'KBZPay');
+      expect(s.lastAmount, 1500);
+      final food = p.rawCategories.firstWhere((c) => c.name == 'Food');
+      await p.deleteCategory(food); // history is moved to "Other"
+      expect(p.suggestFor('coffee')!.category, 'Other');
+      expect(p.suggestFor('nothing like it'), isNull);
+    },
+  );
+
+  test('templates: one tap add, amount 0 asks, most used first', () async {
+    await p.addTemplate(
+      TemplateItem(
+        id: 't1',
+        title: 'Coffee',
+        amount: 1500,
+        isExpense: true,
+        category: 'Food',
+        paymentMethod: 'Cash',
+      ),
+    );
+    await p.addTemplate(
+      TemplateItem(
+        id: 't2',
+        title: 'Taxi',
+        amount: 0,
+        isExpense: true,
+        category: 'Transport',
+        paymentMethod: 'Cash',
+      ),
+    );
+    expect(
+      await p.useTemplate(p.templates.firstWhere((t) => t.id == 't2')),
+      isFalse,
+    );
+    expect(
+      await p.useTemplate(
+        p.templates.firstWhere((t) => t.id == 't2'),
+        amount: 4000,
+      ),
+      isTrue,
+    );
+    expect(p.templates.first.id, 't2'); // used once, so it moves up
+    expect(p.transactions.single.amount, 4000);
+    final tx = p.transactions.single;
+    expect(await p.saveAsTemplate(tx), isTrue);
+    expect(await p.saveAsTemplate(tx), isFalse); // duplicate
+  });
+
+  test('advanced filter narrows the list and the totals', () async {
+    await p.addTransaction(_tx('a', 500, category: 'Food', wallet: 'Cash'));
+    await p.addTransaction(
+      _tx('b', 9000, category: 'Shopping', wallet: 'KBZPay'),
+    );
+    await p.addTransaction(_tx('c', 700, isExpense: false, category: 'Salary'));
+    p.setTxFilter(const TxFilter(type: TxType.expense, minAmount: 1000));
+    expect(p.filteredTransactions.length, 1);
+    expect(p.monthlyExpense, 9000);
+    expect(p.isFiltering, isTrue);
+    p.setTxFilter(const TxFilter(wallets: {'Cash'}));
+    expect(p.filteredTransactions.length, 2); // Food + Salary (default wallet)
+    p.clearTxFilter();
+    expect(p.filteredTransactions.length, 3);
+    expect(p.isFiltering, isFalse);
+  });
+
+  test('a date range in the filter replaces the month', () async {
+    final old = DateTime(2025, 1, 15);
+    await p.addTransaction(_tx('a', 10, date: old));
+    expect(p.filteredTransactions, isEmpty); // current month only
+    p.setTxFilter(
+      TxFilter(from: DateTime(2025, 1, 1), to: DateTime(2025, 1, 31)),
+    );
+    expect(p.filteredTransactions.length, 1);
+  });
+
+  test('envelope: unused money carries over, switch is saved', () async {
+    p.updateBudgetCycle(startDate: DateTime(2026, 3, 1), durationDays: 30);
+    p.setCategoryBudget('Food', 1000);
+    // previous cycles (30 days each, newest first): Feb 1-Mar 2 -> spent 300,
+    // Jan 2-Jan 31 -> spent 800
+    await p.addTransaction(
+      _tx('a', 300, category: 'Food', date: DateTime(2026, 2, 10)),
+    );
+    await p.addTransaction(
+      _tx('b', 800, category: 'Food', date: DateTime(2026, 1, 10)),
+    );
+    expect(p.categoryCarry('Food'), 0); // switch is off
+    p.setCategoryRollover('Food', true);
+    // oldest first: carry = 1000-800 = 200, then 200+1000-300 = 900
+    expect(p.categoryCarry('Food'), 900);
+    expect(p.categoryAvailable('Food'), 1900);
+    expect(_newProvider().isRollover('Food'), isTrue);
+  });
+
+  test('envelope totals: allocated and unallocated', () async {
+    p.updateBudgetCycle(
+      startDate: DateTime.now().subtract(const Duration(days: 1)),
+      durationDays: 30,
+    );
+    await p.addTransaction(
+      _tx('a', 10000, isExpense: false, category: 'Salary'),
+    );
+    p.setCategoryBudget('Food', 3000);
+    p.setCategoryBudget('Bills', 2000);
+    expect(p.totalAllocated, 5000);
+    expect(p.unallocated, p.spendableIncome - 5000);
+  });
+
+  test('privacy, screenshot block and auto-lock are saved', () async {
+    final applied = <bool>[];
+    p.screenSecureApplier = (v) async => applied.add(v);
+    p.setPrivacyMode(true);
+    await p.setScreenSecure(true);
+    p.setAutoLockSeconds(300);
+    expect(applied, [true]);
+    final again = _newProvider();
+    expect(again.privacyMode, isTrue);
+    expect(again.screenSecure, isTrue);
+    expect(again.autoLockSeconds, 300);
+    expect(again.moneyFormat.format(12345), 'Ks •••• '.trim());
+  });
+
+  test('net worth = wallets + lent - borrowed', () async {
+    await p.addTransaction(
+      _tx('a', 1000, isExpense: false, category: 'Salary'),
+    );
+    await p.addDebt(
+      DebtItem(
+        id: 'd',
+        personName: 'Aung',
+        amount: 200,
+        date: DateTime.now(),
+        isOwedToMe: true,
+        paymentMethod: 'Cash',
+      ),
+    );
+    expect(p.totalBalance, 800);
+    expect(p.netWorth, 1000);
   });
 }

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../models/stats_filter.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/stats/insights_card.dart';
 import '../widgets/stats/trend_chart.dart';
 import '../widgets/stats/wallet_trend_card.dart';
 import 'category_transactions_screen.dart';
@@ -131,10 +132,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return Consumer<ExpenseProvider>(
       builder: (context, provider, child) {
         final categoryData = provider.getStatsCategoryData(_showExpense);
-        final format = NumberFormat.currency(
-          symbol: '${provider.currencySymbol} ',
-          decimalDigits: 0,
-        );
+        final format = provider.moneyFormat;
         final totalAmountForChart = _showExpense
             ? provider.statsTotalExpense
             : provider.statsTotalIncome;
@@ -306,6 +304,18 @@ class _StatsScreenState extends State<StatsScreen> {
                           .scale(curve: Curves.easeOutBack),
                   ],
                 ),
+              ),
+            ),
+
+            // ==========================================
+            // 2a. NET WORTH + INSIGHTS
+            // ==========================================
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: InsightsCard(provider: provider)
+                    .animate()
+                    .fade(delay: 300.ms),
               ),
             ),
 

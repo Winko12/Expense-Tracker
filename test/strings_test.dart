@@ -7,9 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// otherwise Burmese users see English text.
 void main() {
   test('every t("...") string in lib/ has a Burmese translation', () {
-    final direct = RegExp(r'''\bt\(\s*'((?:[^'\\]|\\.)*)'\s*\)''');
+    // t('...') and tf('...', {...}), also with a ternary inside.
+    final direct = RegExp(r'''\btf?\(\s*'((?:[^'\\]|\\.)*)'\s*[,)]''');
     final ternary = RegExp(
-      r'''\bt\([^()]*?\?\s*'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'\s*\)''',
+      r'''\btf?\([^()]*?\?\s*'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'\s*[,)]''',
     );
     final missing = <String>{};
 

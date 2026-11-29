@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers/expense_provider.dart';
+import 'filter_bottom_sheet.dart';
 
 class HomeSliverAppBar extends StatelessWidget {
   final ExpenseProvider provider;
@@ -92,7 +93,7 @@ class HomeSliverAppBar extends StatelessWidget {
                   ),
                   onPressed: () => provider.changeMonth(-1),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 4),
                 GestureDetector(
                   onTap: () async {
                     if (provider.selectedDay != null) {
@@ -101,7 +102,7 @@ class HomeSliverAppBar extends StatelessWidget {
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: provider.selectedMonth,
-                        firstDate: DateTime(2020),
+                        firstDate: DateTime(2000),
                         lastDate: DateTime.now(),
                       );
                       if (picked != null) provider.pickDay(picked);
@@ -113,7 +114,7 @@ class HomeSliverAppBar extends StatelessWidget {
                         dateText,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 18,
+                          fontSize: 15,
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
@@ -128,7 +129,7 @@ class HomeSliverAppBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -142,6 +143,28 @@ class HomeSliverAppBar extends StatelessWidget {
               ],
             ),
       actions: [
+        IconButton(
+          tooltip: provider.t('Filter'),
+          icon: Badge(
+            isLabelVisible: provider.txFilter.isActive,
+            label: Text('${provider.txFilter.activeCount}'),
+            child: Icon(
+              CupertinoIcons.slider_horizontal_3,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          onPressed: () => showTxFilterSheet(context, provider),
+        ),
+        IconButton(
+          tooltip: provider.t('Privacy Mode'),
+          icon: Icon(
+            provider.privacyMode
+                ? CupertinoIcons.eye_slash
+                : CupertinoIcons.eye,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          onPressed: () => provider.setPrivacyMode(!provider.privacyMode),
+        ),
         IconButton(
           icon: Icon(
             isSearching ? CupertinoIcons.clear_thick : CupertinoIcons.search,

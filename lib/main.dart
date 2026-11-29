@@ -7,12 +7,14 @@ import 'models/category_item.dart';
 import 'models/debt_item.dart';
 import 'models/goal_item.dart';
 import 'models/recurring_item.dart';
+import 'models/template_item.dart';
 import 'models/transaction.dart';
 import 'models/wallet_item.dart';
 import 'providers/expense_provider.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/notification_service.dart';
+import 'services/screen_security_service.dart';
 import 'services/security_service.dart';
 import 'widgets/app_lock_gate.dart';
 import 'widgets/quick_actions_handler.dart';
@@ -28,6 +30,7 @@ void main() async {
   Hive.registerAdapter(WalletItemAdapter());
   Hive.registerAdapter(RecurringItemAdapter());
   Hive.registerAdapter(GoalItemAdapter());
+  Hive.registerAdapter(TemplateItemAdapter());
 
   // 2. Open all boxes encrypted (migrates old plain-text data once)
   try {
@@ -41,13 +44,17 @@ void main() async {
   final provider = ExpenseProvider()
     ..reminderScheduler = NotificationService.syncDailyReminder
     ..alertNotifier = NotificationService.showAlert
+    ..screenSecureApplier = ScreenSecurityService.apply
     ..loadCategories()
     ..loadWallets()
     ..loadTransactions()
     ..loadDebts()
     ..loadRecurring()
-    ..loadGoals();
-  await provider.applyRecurring(); // create due recurring transactions
+    ..loadGoals()
+    ..loadTemplates();
+  await provider.applyRecurring();
+  provider
+      .applyScreenSecure(); // restore the screenshot block // create due recurring transactions
   provider.syncReminder(); // re-apply the daily reminder (not awaited)
 
   runApp(ChangeNotifierProvider.value(value: provider, child: const MyApp()));

@@ -20,6 +20,7 @@ import 'category_budgets_screen.dart';
 import 'category_settings_screen.dart';
 import 'goals_screen.dart';
 import 'recurring_screen.dart';
+import 'templates_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -161,6 +162,49 @@ class SettingsScreen extends StatelessWidget {
     } catch (_) {
       // cancelled or failed: keep the current setting
     }
+  }
+
+  // ---------- Auto-lock ----------
+  static const List<int> _autoLockChoices = [0, 30, 60, 300, 900];
+
+  String _autoLockLabel(ExpenseProvider provider, int seconds) {
+    switch (seconds) {
+      case 0:
+        return provider.t('Immediately');
+      case 30:
+        return provider.t('30 seconds');
+      case 60:
+        return provider.t('1 minute');
+      case 300:
+        return provider.t('5 minutes');
+      case 900:
+        return provider.t('15 minutes');
+    }
+    return '$seconds s';
+  }
+
+  void _pickAutoLock(BuildContext context, ExpenseProvider provider) {
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        title: Text(provider.t('Auto-lock')),
+        actions: [
+          for (final s in _autoLockChoices)
+            CupertinoActionSheetAction(
+              isDefaultAction: s == provider.autoLockSeconds,
+              onPressed: () {
+                provider.setAutoLockSeconds(s);
+                Navigator.pop(ctx);
+              },
+              child: Text(_autoLockLabel(provider, s)),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(provider.t('Cancel')),
+        ),
+      ),
+    );
   }
 
   // ---------- Daily reminder ----------
@@ -412,6 +456,18 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(height: 0, indent: 56),
               _buildIOSListTile(
+                icon: CupertinoIcons.star_fill,
+                iconColor: Colors.amber,
+                title: provider.t('Templates'),
+                onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                    builder: (context) => const TemplatesScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
                 icon: CupertinoIcons.flag_fill,
                 iconColor: Colors.teal,
                 title: provider.t('Savings Goals'),
@@ -460,6 +516,35 @@ class SettingsScreen extends StatelessWidget {
                 title: provider.t('App Lock'),
                 value: provider.appLockEnabled,
                 onChanged: (v) => _toggleAppLock(context, provider, v),
+              ),
+              if (provider.appLockEnabled) ...[
+                const Divider(height: 0, indent: 56),
+                _buildIOSListTile(
+                  icon: CupertinoIcons.timer,
+                  iconColor: Colors.blueGrey,
+                  title: provider.t('Auto-lock'),
+                  trailingText: _autoLockLabel(
+                    provider,
+                    provider.autoLockSeconds,
+                  ),
+                  onTap: () => _pickAutoLock(context, provider),
+                ),
+              ],
+              const Divider(height: 0, indent: 56),
+              _buildSwitchTile(
+                icon: CupertinoIcons.eye_slash_fill,
+                iconColor: Colors.deepPurple,
+                title: provider.t('Privacy Mode'),
+                value: provider.privacyMode,
+                onChanged: provider.setPrivacyMode,
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildSwitchTile(
+                icon: CupertinoIcons.camera_viewfinder,
+                iconColor: Colors.red,
+                title: provider.t('Block Screenshots'),
+                value: provider.screenSecure,
+                onChanged: provider.setScreenSecure,
               ),
             ],
           ),

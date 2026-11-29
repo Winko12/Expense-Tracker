@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/expense_provider.dart';
@@ -27,19 +26,22 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
 
     // If searching or day-picking, we freeze the swipe and show the specific math
-    if (provider.searchQuery.isNotEmpty || provider.selectedDay != null) {
-      String headerTitle = provider.searchQuery.isNotEmpty
-          ? provider.t('Search Results')
-          : provider.t('Day Expense');
-      double headerAmount = provider.searchQuery.isNotEmpty
-          ? provider.searchNetBalance
-          : provider.selectedDayExpense;
+    if (provider.isFiltering) {
+      // A single day (without search / filter) shows that day's spending;
+      // anything else shows the net of the matching rows.
+      final dayOnly =
+          provider.selectedDay != null &&
+          provider.searchQuery.isEmpty &&
+          !provider.txFilter.isActive;
+      String headerTitle = dayOnly
+          ? provider.t('Day Expense')
+          : provider.t('Search Results');
+      double headerAmount = dayOnly
+          ? provider.selectedDayExpense
+          : provider.searchNetBalance;
 
       return SliverToBoxAdapter(
         child: Padding(
@@ -189,7 +191,8 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
           children: [
             // Swipeable Pages
             SizedBox(
-              height: 140, // Perfect height to hold the text without taking too much screen space
+              height:
+                  140, // Perfect height to hold the text without taking too much screen space
               child: PageView(
                 controller: _pageController,
                 onPageChanged: (index) => setState(() => _currentPage = index),
@@ -210,7 +213,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
                     decoration: BoxDecoration(
                       color: _currentPage == index
                           ? Theme.of(context).colorScheme.primary
-                          : Colors.grey.withOpacity(0.3),
+                          : Colors.grey.withValues(alpha: 0.3),
                       borderRadius: BorderRadius.circular(10),
                     ),
                   );
@@ -226,7 +229,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(

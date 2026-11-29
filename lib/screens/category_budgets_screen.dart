@@ -4,11 +4,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../logic/money.dart';
+import '../logic/money_format.dart';
 import '../providers/expense_provider.dart';
 import '../services/notification_service.dart';
 
-/// Optional spending limit per expense category, measured over the current
-/// budget cycle.
+/// Envelope budgets: a limit per expense category for the current budget
+/// cycle. With "Carry over unused" the money left in an envelope moves into
+/// the next cycle.
 class CategoryBudgetsScreen extends StatelessWidget {
   const CategoryBudgetsScreen({super.key});
 
@@ -66,14 +68,11 @@ class CategoryBudgetsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
-    final budgets = provider.categoryBudgets;
+    final format = provider.moneyFormat;
     final cycle =
         '${DateFormat('MMM dd').format(provider.budgetStartDate)} - '
         '${DateFormat('MMM dd').format(provider.budgetEndDate)}';
+    final over = provider.unallocated < 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -89,30 +88,87 @@ class CategoryBudgetsScreen extends StatelessWidget {
             padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(cycle, style: const TextStyle(color: Colors.grey)),
           ),
-          for (final category in provider.expenseCategories)
-            _row(
-              context,
-              provider,
-              format,
-              isDark,
-              category,
-              budgets[category],
+          // How much money is handed out to envelopes
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
             ),
+            child: Column(
+              children: [
+                _summaryRow(
+                  provider.t('Available to budget'),
+                  format.format(provider.spendableIncome),
+                ),
+                const SizedBox(height: 6),
+                _summaryRow(
+                  provider.t('Allocated'),
+                  format.format(provider.totalAllocated),
+                ),
+                const Divider(height: 20),
+                _summaryRow(
+                  provider.t('Unallocated'),
+                  format.format(provider.unallocated),
+                  color: over ? const Color(0xFFFF3B30) : null,
+                  bold: true,
+                ),
+                if (over)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      provider.t('You have allocated more than you can spend.'),
+                      style: const TextStyle(
+                        color: Color(0xFFFF3B30),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (final category in provider.expenseCategories)
+            _row(context, provider, format, isDark, category),
         ],
       ),
+    );
+  }
+
+  Widget _summaryRow(
+    String label,
+    String value, {
+    Color? color,
+    bool bold = false,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: Text(label)),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 
   Widget _row(
     BuildContext context,
     ExpenseProvider provider,
-    NumberFormat format,
+    MoneyFormat format,
     bool isDark,
     String category,
-    double? limit,
   ) {
+    final limit = provider.categoryLimit(category);
     final spent = provider.categorySpent(category);
-    final ratio = (limit == null || limit <= 0) ? 0.0 : spent / limit;
+    final carry = provider.categoryCarry(category);
+    final available = limit == null
+        ? 0.0
+        : provider.categoryAvailable(category);
+    final ratio = (limit == null || available <= 0) ? 0.0 : spent / available;
     final color = ratio >= 1
         ? const Color(0xFFFF3B30)
         : ratio >= 0.8
@@ -125,44 +181,66 @@ class CategoryBudgetsScreen extends StatelessWidget {
         color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ListTile(
-        onTap: () => _editLimit(context, provider, category, limit),
-        title: Text(
-          provider.t(category),
-          style: const TextStyle(fontWeight: FontWeight.w500),
-        ),
-        subtitle: limit == null
-            ? Text(
-                '${provider.t('Spent')}: ${format.format(spent)}  •  ${provider.t('No limit')}',
-              )
-            : Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LinearProgressIndicator(
-                      value: ratio.clamp(0.0, 1.0),
-                      color: color,
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(3),
+      child: Column(
+        children: [
+          ListTile(
+            onTap: () => _editLimit(context, provider, category, limit),
+            title: Text(
+              provider.t(category),
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+            subtitle: limit == null
+                ? Text(
+                    '${provider.t('Spent')}: ${format.format(spent)}  •  ${provider.t('No limit')}',
+                  )
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        LinearProgressIndicator(
+                          value: ratio.clamp(0.0, 1.0),
+                          color: color,
+                          minHeight: 6,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${format.format(spent)} / ${format.format(available)}'
+                          '${ratio >= 1 ? '  •  ${provider.t('Over budget')}' : ''}',
+                          style: TextStyle(
+                            color: ratio >= 1 ? color : null,
+                            fontSize: 13,
+                          ),
+                        ),
+                        if (carry > 0)
+                          Text(
+                            '${provider.t('Carried over')}: ${format.format(carry)}',
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${format.format(spent)} / ${format.format(limit)}'
-                      '${ratio >= 1 ? '  •  ${provider.t('Over budget')}' : ''}',
-                      style: TextStyle(
-                        color: ratio >= 1 ? color : null,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+            trailing: const Icon(
+              CupertinoIcons.pencil,
+              color: Colors.grey,
+              size: 20,
+            ),
+          ),
+          if (limit != null)
+            SwitchListTile(
+              dense: true,
+              title: Text(
+                provider.t('Carry over unused'),
+                style: const TextStyle(fontSize: 14),
               ),
-        trailing: const Icon(
-          CupertinoIcons.pencil,
-          color: Colors.grey,
-          size: 20,
-        ),
+              value: provider.isRollover(category),
+              onChanged: (v) => provider.setCategoryRollover(category, v),
+            ),
+        ],
       ),
     );
   }

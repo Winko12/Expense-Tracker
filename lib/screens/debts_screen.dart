@@ -42,10 +42,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
 
     final fullList = _showActive ? provider.activeDebts : provider.settledDebts;
     final hasMore = fullList.length > _limit;

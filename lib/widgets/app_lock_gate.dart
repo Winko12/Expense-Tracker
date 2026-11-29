@@ -26,10 +26,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     AppLockGate.locked.value = value;
   }
 
-  static const Duration _relockAfter = Duration(seconds: 30);
-
   final LocalAuthentication _auth = LocalAuthentication();
   bool _locked = false;
+  bool _covered = false; // hides the app in the app switcher
   bool _authenticating = false;
   DateTime? _backgroundedAt;
 
@@ -53,16 +52,26 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final provider = context.read<ExpenseProvider>();
+    // With "Block Screenshots" on, hide the content as soon as the app is no
+    // longer in front (this is what iOS shows in the app switcher).
+    if (provider.screenSecure &&
+        (state == AppLifecycleState.inactive ||
+            state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused)) {
+      if (!_covered) setState(() => _covered = true);
+    }
     if (state == AppLifecycleState.paused) {
-      if (!_authenticating) _backgroundedAt = DateTime.now();
+      if (!_authenticating) _backgroundedAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
+      if (_covered) setState(() => _covered = false);
       provider.applyRecurring();
       if (_authenticating) return;
       final since = _backgroundedAt;
       _backgroundedAt = null;
       if (provider.appLockEnabled &&
           since != null &&
-          DateTime.now().difference(since) > _relockAfter) {
+          DateTime.now().difference(since) >=
+              Duration(seconds: provider.autoLockSeconds)) {
         setState(() => _setLocked(true));
         _authenticate();
       }
@@ -98,9 +107,17 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       (p) => p.appLockEnabled,
     );
     final provider = context.read<ExpenseProvider>();
+    final secure = context.select<ExpenseProvider, bool>((p) => p.screenSecure);
     return Stack(
       children: [
         widget.child,
+        if (secure && _covered && !(enabled && _locked))
+          Positioned.fill(
+            child: ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: const Center(child: Icon(Icons.lock_outline, size: 48)),
+            ),
+          ),
         if (enabled && _locked)
           Positioned.fill(
             child: Scaffold(

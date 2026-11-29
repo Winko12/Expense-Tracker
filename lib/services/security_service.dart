@@ -9,6 +9,7 @@ import '../models/category_item.dart';
 import '../models/debt_item.dart';
 import '../models/goal_item.dart';
 import '../models/recurring_item.dart';
+import '../models/template_item.dart';
 import '../models/transaction.dart';
 import '../models/wallet_item.dart';
 
@@ -51,6 +52,7 @@ class SecurityService {
     await _openBox<WalletItem>('walletsBox', cipher, dir, (e) => e.copy());
     await _openBox<RecurringItem>('recurringBox', cipher, dir, (e) => e.copy());
     await _openBox<GoalItem>('goalsBox', cipher, dir, (e) => e.copy());
+    await _openBox<TemplateItem>('templatesBox', cipher, dir, (e) => e.copy());
     await _openBox<dynamic>('settingsBox', cipher, dir, (e) => e);
     return cipher != null;
   }

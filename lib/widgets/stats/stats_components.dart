@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:intl/intl.dart';
 
+import '../../logic/money_format.dart';
 import '../../providers/expense_provider.dart';
 
 // 1. GRADIENT STAT CARD
@@ -12,12 +12,16 @@ class GradientStatCard extends StatelessWidget {
   final List<Color> colors;
   final String currencySymbol;
 
+  /// Privacy mode: hide the number.
+  final bool masked;
+
   const GradientStatCard({
     super.key,
     required this.title,
     required this.amount,
     required this.colors,
     required this.currencySymbol,
+    this.masked = false,
   });
 
   @override
@@ -52,10 +56,7 @@ class GradientStatCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            NumberFormat.currency(
-              symbol: '$currencySymbol ',
-              decimalDigits: 0,
-            ).format(amount),
+            MoneyFormat(currencySymbol, masked: masked).format(amount),
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -88,10 +89,7 @@ class CategoryStatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
 
     return GestureDetector(
       onTap: onTap,

@@ -5,13 +5,19 @@ import '../l10n/app_strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/budget_math.dart';
 import '../logic/goal_math.dart';
+import '../logic/envelope_math.dart';
+import '../logic/insights.dart';
 import '../logic/money.dart';
+import '../logic/money_format.dart';
 import '../logic/recurring_math.dart';
+import '../logic/title_index.dart';
+import '../logic/tx_filter.dart';
 import '../models/category_item.dart';
 import '../models/debt_item.dart';
 import '../models/goal_item.dart';
 import '../models/recurring_item.dart';
 import '../models/stats_filter.dart';
+import '../models/template_item.dart';
 import '../models/transaction.dart';
 import '../models/wallet_item.dart';
 
@@ -47,11 +53,15 @@ class ExpenseProvider extends ChangeNotifier {
   Box<RecurringItem> get _recurringBox =>
       Hive.box<RecurringItem>('recurringBox');
   Box<GoalItem> get _goalBox => Hive.box<GoalItem>('goalsBox');
+  Box<TemplateItem> get _templateBox => Hive.box<TemplateItem>('templatesBox');
   Box get _settings => Hive.box('settingsBox');
 
   /// Set from main.dart (keeps this class free of platform plugins).
   ReminderScheduler? reminderScheduler;
   AlertNotifier? alertNotifier;
+
+  /// Applies / removes the screenshot block (set from main.dart).
+  Future<void> Function(bool enabled)? screenSecureApplier;
 
   // ==========================================
   // SETTINGS STATE
@@ -65,6 +75,9 @@ class ExpenseProvider extends ChangeNotifier {
   bool _reminderEnabled = false;
   bool _appLockEnabled = false;
   bool _onboardingDone = true;
+  bool _privacyMode = false;
+  bool _screenSecure = false;
+  int _autoLockSeconds = 30;
   DateTime? _customTargetDate;
   DateTime? _budgetStartDate;
   int? _budgetDurationDays;
@@ -80,6 +93,13 @@ class ExpenseProvider extends ChangeNotifier {
   bool get reminderEnabled => _reminderEnabled;
   bool get appLockEnabled => _appLockEnabled;
   bool get onboardingDone => _onboardingDone;
+  bool get privacyMode => _privacyMode;
+  bool get screenSecure => _screenSecure;
+  int get autoLockSeconds => _autoLockSeconds;
+
+  /// Use this instead of NumberFormat so privacy mode hides every amount.
+  MoneyFormat get moneyFormat =>
+      MoneyFormat(_currencySymbol, masked: _privacyMode);
   bool get hasCustomDays => _customTargetDate != null;
   StatsFilter get statsFilterMode => _statsFilter;
   DateTimeRange? get statsDateRange => _statsDateRange;
@@ -100,6 +120,9 @@ class ExpenseProvider extends ChangeNotifier {
     _reminderMinute = box.get('reminderMinute', defaultValue: 0) as int;
     _reminderEnabled = box.get('reminderEnabled', defaultValue: false) as bool;
     _appLockEnabled = box.get('appLockEnabled', defaultValue: false) as bool;
+    _privacyMode = box.get('privacyMode', defaultValue: false) as bool;
+    _screenSecure = box.get('screenSecure', defaultValue: false) as bool;
+    _autoLockSeconds = box.get('autoLockSeconds', defaultValue: 30) as int;
     // People who already have data never see the first-run tour.
     final onboarding = box.get('onboardingDone');
     _onboardingDone = onboarding is bool ? onboarding : _txBox.isNotEmpty;
@@ -149,6 +172,7 @@ class ExpenseProvider extends ChangeNotifier {
     loadDebts();
     loadRecurring();
     loadGoals();
+    loadTemplates();
   }
 
   void completeOnboarding() {
@@ -161,11 +185,22 @@ class ExpenseProvider extends ChangeNotifier {
   // place where cached lists are invalidated.
   List<Transaction>? _filteredCache;
   List<Transaction>? _statsCache;
+  TitleIndex? _titleIndexCache;
+  List<Insight>? _insightsCache;
+  // Results that are expensive with many rows are computed once per state
+  // change and thrown away by notifyListeners().
+  final Map<String, Object> _memoCache = {};
+
+  T _memo<T extends Object>(String key, T Function() compute) =>
+      (_memoCache[key] ??= compute()) as T;
 
   @override
   void notifyListeners() {
     _filteredCache = null;
     _statsCache = null;
+    _titleIndexCache = null;
+    _insightsCache = null;
+    _memoCache.clear();
     super.notifyListeners();
   }
 
@@ -239,6 +274,35 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setPrivacyMode(bool enabled) {
+    _privacyMode = enabled;
+    _settings.put('privacyMode', enabled);
+    notifyListeners();
+  }
+
+  Future<void> setScreenSecure(bool enabled) async {
+    _screenSecure = enabled;
+    await _settings.put('screenSecure', enabled);
+    notifyListeners();
+    await applyScreenSecure();
+  }
+
+  /// Applies the saved screenshot-block setting (call at start-up).
+  Future<void> applyScreenSecure() async {
+    final applier = screenSecureApplier;
+    if (applier == null) return;
+    try {
+      await applier(_screenSecure);
+    } catch (_) {}
+  }
+
+  /// 0 = lock immediately when the app goes to the background.
+  void setAutoLockSeconds(int seconds) {
+    _autoLockSeconds = seconds < 0 ? 0 : seconds;
+    _settings.put('autoLockSeconds', _autoLockSeconds);
+    notifyListeners();
+  }
+
   void setAppLockEnabled(bool enabled) {
     _appLockEnabled = enabled;
     _settings.put('appLockEnabled', enabled);
@@ -297,12 +361,26 @@ class ExpenseProvider extends ChangeNotifier {
     1,
   );
   DateTime? _selectedDay;
+  TxFilter _txFilter = TxFilter.none;
   String _searchQuery = '';
   int _displayedLimit = 15;
 
   DateTime get selectedMonth => _selectedMonth;
   DateTime? get selectedDay => _selectedDay;
   String get searchQuery => _searchQuery;
+  TxFilter get txFilter => _txFilter;
+
+  /// True when the list is narrowed by search, a day or the advanced filter.
+  bool get isFiltering =>
+      _searchQuery.isNotEmpty || _selectedDay != null || _txFilter.isActive;
+
+  void setTxFilter(TxFilter filter) {
+    _txFilter = filter;
+    _displayedLimit = 15;
+    notifyListeners();
+  }
+
+  void clearTxFilter() => setTxFilter(TxFilter.none);
   bool get hasMore => filteredTransactions.length > _displayedLimit;
 
   List<Transaction> _transactions = [];
@@ -311,25 +389,78 @@ class ExpenseProvider extends ChangeNotifier {
   List<Transaction> get filteredTransactions =>
       _filteredCache ??= _computeFiltered();
 
+  /// Index range [lo, hi) of [_transactions] (sorted newest first) whose day
+  /// lies between [minKey] and [maxKey] (yyyymmdd, inclusive, null = open).
+  /// Binary search, so a month is found without scanning the whole ledger.
+  (int, int) _dayWindow(int? minKey, int? maxKey) {
+    final list = _transactions;
+    var lo = 0;
+    if (maxKey != null) {
+      var a = 0;
+      var b = list.length;
+      while (a < b) {
+        final mid = (a + b) >> 1;
+        if (BudgetMath.dayKey(list[mid].date) > maxKey) {
+          a = mid + 1;
+        } else {
+          b = mid;
+        }
+      }
+      lo = a;
+    }
+    var hi = list.length;
+    if (minKey != null) {
+      var a = lo;
+      var b = list.length;
+      while (a < b) {
+        final mid = (a + b) >> 1;
+        if (BudgetMath.dayKey(list[mid].date) >= minKey) {
+          a = mid + 1;
+        } else {
+          b = mid;
+        }
+      }
+      hi = a;
+    }
+    return (lo, hi);
+  }
+
   List<Transaction> _computeFiltered() {
     final query = _searchQuery.toLowerCase();
-    return _transactions.where((tx) {
-      final matchesMonth =
-          tx.date.year == _selectedMonth.year &&
-          tx.date.month == _selectedMonth.month;
-      final matchesDay =
-          _selectedDay == null ||
-          (tx.date.day == _selectedDay!.day &&
-              tx.date.month == _selectedDay!.month &&
-              tx.date.year == _selectedDay!.year);
-      final matchesSearch =
-          query.isEmpty ||
-          tx.title.toLowerCase().contains(query) ||
-          tx.category.toLowerCase().contains(query) ||
-          tx.note.toLowerCase().contains(query) ||
-          tx.paymentMethod.toLowerCase().contains(query);
-      return matchesMonth && matchesDay && matchesSearch;
-    }).toList();
+    final filter = _txFilter;
+    // A date range in the advanced filter replaces the month selector.
+    final int? minKey;
+    final int? maxKey;
+    if (filter.hasDateRange) {
+      minKey = filter.from == null ? null : BudgetMath.dayKey(filter.from!);
+      maxKey = filter.to == null ? null : BudgetMath.dayKey(filter.to!);
+    } else {
+      final base = _selectedMonth.year * 10000 + _selectedMonth.month * 100;
+      minKey = base + 1;
+      maxKey = base + 31;
+    }
+    final (lo, hi) = _dayWindow(minKey, maxKey);
+    final day = _selectedDay;
+    final out = <Transaction>[];
+    for (var i = lo; i < hi; i++) {
+      final tx = _transactions[i];
+      if (day != null &&
+          !(tx.date.day == day.day &&
+              tx.date.month == day.month &&
+              tx.date.year == day.year)) {
+        continue;
+      }
+      if (query.isNotEmpty &&
+          !(tx.title.toLowerCase().contains(query) ||
+              tx.category.toLowerCase().contains(query) ||
+              tx.note.toLowerCase().contains(query) ||
+              tx.paymentMethod.toLowerCase().contains(query))) {
+        continue;
+      }
+      if (!filter.matches(tx)) continue;
+      out.add(tx);
+    }
+    return out;
   }
 
   List<Transaction> get paginatedTransactions =>
@@ -402,13 +533,33 @@ class ExpenseProvider extends ChangeNotifier {
 
   /// Net of everything before [targetDate] (transfers cancel out).
   double _calculateRollover(DateTime targetDate) {
-    final start = BudgetMath.dateOnly(targetDate);
-    return sumMoney(
-      _transactions
-          .where((tx) => tx.date.isBefore(start))
-          .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
-    );
+    final limit = BudgetMath.dayKey(targetDate);
+    final suffix = _suffixNet;
+    // _transactions is newest first: everything from [lo] on is older.
+    var lo = 0;
+    var hi = _transactions.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (BudgetMath.dayKey(_transactions[mid].date) >= limit) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return roundMoney(suffix[lo]);
   }
+
+  /// suffix[i] = net money of rows i..end (the older ones). One pass per
+  /// state change, then any "balance before date X" is a binary search.
+  List<double> get _suffixNet => _memo<List<double>>('suffixNet', () {
+    final n = _transactions.length;
+    final suffix = List<double>.filled(n + 1, 0.0);
+    for (var i = n - 1; i >= 0; i--) {
+      final tx = _transactions[i];
+      suffix[i] = suffix[i + 1] + (tx.isExpense ? -tx.amount : tx.amount);
+    }
+    return suffix;
+  });
 
   double get filteredLockedSavings => BudgetMath.lockedSavings(
     income: monthlyIncome,
@@ -525,12 +676,15 @@ class ExpenseProvider extends ChangeNotifier {
 
   Future<void> _moveWalletReferences(String from, String to) async {
     if (from == to) return;
+    // One batched write instead of one disk write per transaction.
+    final changed = <dynamic, Transaction>{};
     for (final tx in _txBox.values) {
       if (tx.paymentMethod == from) {
         tx.paymentMethod = to;
-        await tx.save();
+        changed[tx.key] = tx;
       }
     }
+    if (changed.isNotEmpty) await _txBox.putAll(changed);
     for (final debt in _debtBox.values) {
       if (debt.paymentMethod == from) {
         debt.paymentMethod = to;
@@ -548,14 +702,42 @@ class ExpenseProvider extends ChangeNotifier {
   // ==========================================
   // BUDGET (current cycle)
   // ==========================================
-  bool _inBudgetCycle(Transaction tx) =>
-      BudgetMath.inRange(tx.date, budgetStartDate, budgetEndDate);
+  /// [startKey, endKey] of the budget cycle as yyyymmdd ints.
+  List<int> get _cycleKeys => _memo<List<int>>(
+    'cycleKeys',
+    () => [
+      BudgetMath.dayKey(budgetStartDate),
+      BudgetMath.dayKey(budgetEndDate),
+    ],
+  );
 
-  double get realCurrentMonthIncome =>
-      _flow(_transactions.where(_inBudgetCycle), expense: false);
+  bool _inBudgetCycle(Transaction tx) {
+    final keys = _cycleKeys;
+    final d = BudgetMath.dayKey(tx.date);
+    return d >= keys[0] && d <= keys[1];
+  }
 
-  double get realCurrentMonthExpense =>
-      _flow(_transactions.where(_inBudgetCycle), expense: true);
+  /// [income, expense] of the budget cycle (transfers excluded), one pass.
+  List<double> get _cycleTotals => _memo<List<double>>('cycleTotals', () {
+    final keys = _cycleKeys;
+    var income = 0.0;
+    var expense = 0.0;
+    for (final tx in _transactions) {
+      if (tx.isTransfer) continue;
+      final d = BudgetMath.dayKey(tx.date);
+      if (d < keys[0] || d > keys[1]) continue;
+      if (tx.isExpense) {
+        expense += tx.amount;
+      } else {
+        income += tx.amount;
+      }
+    }
+    return [roundMoney(income), roundMoney(expense)];
+  });
+
+  double get realCurrentMonthIncome => _cycleTotals[0];
+
+  double get realCurrentMonthExpense => _cycleTotals[1];
 
   double get realRollover => _calculateRollover(budgetStartDate);
 
@@ -564,15 +746,18 @@ class ExpenseProvider extends ChangeNotifier {
 
   double get todayExpense {
     final now = DateTime.now();
-    return _flow(
-      _transactions.where(
-        (tx) =>
-            tx.date.year == now.year &&
-            tx.date.month == now.month &&
-            tx.date.day == now.day,
-      ),
-      expense: true,
-    );
+    final key = BudgetMath.dayKey(now);
+    return _memo<double>('today:$key', () {
+      var total = 0.0;
+      for (final tx in _transactions) {
+        if (tx.isExpense &&
+            !tx.isTransfer &&
+            BudgetMath.dayKey(tx.date) == key) {
+          total += tx.amount;
+        }
+      }
+      return roundMoney(total);
+    });
   }
 
   /// Savings are based on this cycle's income only (old money is not
@@ -596,18 +781,19 @@ class ExpenseProvider extends ChangeNotifier {
       BudgetMath.safeDailyLimit(realRemainingBalance, effectiveRemainingDays);
 
   // ----- Per-category limits (current budget cycle) -----
-  Map<String, double> get categoryBudgets {
-    final raw = _settings.get('categoryBudgets');
-    if (raw is! Map) return {};
-    return {
-      for (final e in raw.entries)
-        e.key.toString(): (e.value as num).toDouble(),
-    };
-  }
+  Map<String, double> get categoryBudgets =>
+      _memo<Map<String, double>>('budgets', () {
+        final raw = _settings.get('categoryBudgets');
+        if (raw is! Map) return const <String, double>{};
+        return Map.unmodifiable({
+          for (final e in raw.entries)
+            e.key.toString(): (e.value as num).toDouble(),
+        });
+      });
 
   /// Pass null (or 0) to remove the limit.
   void setCategoryBudget(String category, double? amount) {
-    final map = categoryBudgets;
+    final map = Map<String, double>.of(categoryBudgets);
     if (amount == null || amount <= 0) {
       map.remove(category);
     } else {
@@ -617,17 +803,18 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  double categorySpent(String category) => sumMoney(
-    _transactions
-        .where(
-          (tx) =>
-              tx.isExpense &&
-              !tx.isTransfer &&
-              tx.category == category &&
-              _inBudgetCycle(tx),
-        )
-        .map((tx) => tx.amount),
-  );
+  double categorySpent(String category) => _memo<double>('spent:$category', () {
+    final keys = _cycleKeys;
+    var total = 0.0;
+    for (final tx in _transactions) {
+      if (!tx.isExpense || tx.isTransfer || tx.category != category) {
+        continue;
+      }
+      final d = BudgetMath.dayKey(tx.date);
+      if (d >= keys[0] && d <= keys[1]) total += tx.amount;
+    }
+    return roundMoney(total);
+  });
 
   // ==========================================
   // STATS
@@ -711,19 +898,26 @@ class ExpenseProvider extends ChangeNotifier {
     int months = 6,
   }) {
     final now = DateTime.now();
+    final first = DateTime(now.year, now.month - (months - 1), 1);
+    final firstIndex = first.year * 12 + first.month;
+    var running = 0.0; // everything before the window
+    final deltas = List<double>.filled(months, 0.0);
+    for (final tx in _transactions) {
+      if (tx.paymentMethod != wallet) continue;
+      final signed = tx.isExpense ? -tx.amount : tx.amount;
+      final index = tx.date.year * 12 + tx.date.month - firstIndex;
+      if (index < 0) {
+        running += signed;
+      } else if (index < months) {
+        deltas[index] += signed;
+      }
+    }
     final result = <MapEntry<DateTime, double>>[];
-    for (var i = months - 1; i >= 0; i--) {
-      final start = DateTime(now.year, now.month - i, 1);
-      final endExclusive = DateTime(start.year, start.month + 1, 1);
-      final balance = sumMoney(
-        _transactions
-            .where(
-              (tx) =>
-                  tx.paymentMethod == wallet && tx.date.isBefore(endExclusive),
-            )
-            .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+    for (var i = 0; i < months; i++) {
+      running += deltas[i];
+      result.add(
+        MapEntry(DateTime(first.year, first.month + i, 1), roundMoney(running)),
       );
-      result.add(MapEntry(start, balance));
     }
     return result;
   }
@@ -731,21 +925,31 @@ class ExpenseProvider extends ChangeNotifier {
   /// Income / expense per month for the last [months] months (oldest first).
   List<MonthTotals> monthlyTrend({int months = 6}) {
     final now = DateTime.now();
-    final result = <MonthTotals>[];
-    for (var i = months - 1; i >= 0; i--) {
-      final month = DateTime(now.year, now.month - i, 1);
-      final inMonth = _transactions.where(
-        (tx) => tx.date.year == month.year && tx.date.month == month.month,
-      );
-      result.add(
-        MonthTotals(
-          month,
-          _flow(inMonth, expense: false),
-          _flow(inMonth, expense: true),
-        ),
-      );
+    final first = DateTime(now.year, now.month - (months - 1), 1);
+    final firstIndex = first.year * 12 + first.month;
+    final income = List<double>.filled(months, 0.0);
+    final expense = List<double>.filled(months, 0.0);
+    // Only the rows newer than the first month of the window.
+    final (lo, hi) = _dayWindow(BudgetMath.dayKey(first), null);
+    for (var i = lo; i < hi; i++) {
+      final tx = _transactions[i];
+      if (tx.isTransfer) continue;
+      final index = tx.date.year * 12 + tx.date.month - firstIndex;
+      if (index < 0 || index >= months) continue;
+      if (tx.isExpense) {
+        expense[index] += tx.amount;
+      } else {
+        income[index] += tx.amount;
+      }
     }
-    return result;
+    return [
+      for (var i = 0; i < months; i++)
+        MonthTotals(
+          DateTime(first.year, first.month + i, 1),
+          roundMoney(income[i]),
+          roundMoney(expense[i]),
+        ),
+    ];
   }
 
   // ==========================================
@@ -777,15 +981,33 @@ class ExpenseProvider extends ChangeNotifier {
   Future<void> addTransaction(Transaction transaction) async {
     transaction.amount = roundMoney(transaction.amount);
     await _txBox.add(transaction);
-    loadTransactions();
+    _insertSorted(transaction);
+    notifyListeners();
     await _checkBudgetAlert(transaction);
+  }
+
+  /// Keeps [_transactions] sorted (newest first) without re-sorting 50k rows.
+  void _insertSorted(Transaction tx) {
+    var lo = 0;
+    var hi = _transactions.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_transactions[mid].date.compareTo(tx.date) > 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    _transactions.insert(lo, tx);
   }
 
   /// Notifies when a new expense pushes a category past 80% / 100% of its limit.
   Future<void> _checkBudgetAlert(Transaction tx) async {
     final notifier = alertNotifier;
     if (notifier == null || !tx.isExpense || tx.isTransfer) return;
-    final limit = categoryBudgets[tx.category];
+    final limit = categoryBudgets[tx.category] == null
+        ? null
+        : categoryAvailable(tx.category);
     if (limit == null || !_inBudgetCycle(tx)) return;
     final after = categorySpent(tx.category);
     final level = BudgetAlerts.crossed(
@@ -810,6 +1032,7 @@ class ExpenseProvider extends ChangeNotifier {
   /// Deletes the transaction (and its transfer partner, if any).
   /// Returns detached copies so the UI can offer "Undo".
   Future<List<Transaction>> deleteTransaction(Transaction transaction) async {
+    var needsReload = false;
     final removed = <Transaction>[];
     final id = transaction.id;
     String? partnerId;
@@ -824,10 +1047,17 @@ class ExpenseProvider extends ChangeNotifier {
       if (partner != null) {
         removed.add(partner.copy());
         await partner.delete();
+        if (!_transactions.remove(partner)) needsReload = true;
       }
     }
     await transaction.delete();
-    loadTransactions();
+    if (!_transactions.remove(transaction)) needsReload = true;
+    if (needsReload) {
+      needsReload = false;
+      loadTransactions();
+    } else {
+      notifyListeners();
+    }
     return removed;
   }
 
@@ -993,7 +1223,7 @@ class ExpenseProvider extends ChangeNotifier {
     final old = category.name;
     if (old != name) {
       await _moveCategoryReferences(old, name, category.isExpense);
-      final budgets = categoryBudgets;
+      final budgets = Map<String, double>.of(categoryBudgets);
       if (category.isExpense && budgets.containsKey(old)) {
         final limit = budgets.remove(old)!;
         budgets[name] = limit;
@@ -1024,7 +1254,7 @@ class ExpenseProvider extends ChangeNotifier {
     }
     await _moveCategoryReferences(category.name, fallback, category.isExpense);
     if (category.isExpense) {
-      final budgets = categoryBudgets;
+      final budgets = Map<String, double>.of(categoryBudgets);
       if (budgets.remove(category.name) != null) {
         await _settings.put('categoryBudgets', budgets);
       }
@@ -1041,12 +1271,14 @@ class ExpenseProvider extends ChangeNotifier {
     String to,
     bool isExpense,
   ) async {
+    final changed = <dynamic, Transaction>{};
     for (final tx in _txBox.values) {
       if (tx.category == from && tx.isExpense == isExpense && !tx.isTransfer) {
         tx.category = to;
-        await tx.save();
+        changed[tx.key] = tx;
       }
     }
+    if (changed.isNotEmpty) await _txBox.putAll(changed);
     for (final item in _recurringBox.values) {
       if (item.category == from && item.isExpense == isExpense) {
         item.category = to;
@@ -1054,6 +1286,258 @@ class ExpenseProvider extends ChangeNotifier {
       }
     }
   }
+
+  // ==========================================
+  // SMART SUGGESTIONS (title -> category / wallet / amount)
+  // ==========================================
+  TitleIndex get _titleIndex {
+    final cached = _titleIndexCache;
+    if (cached != null) return cached;
+    final index = TitleIndex();
+    // Habits of the last two years are plenty and keep this fast.
+    final cutoff = BudgetMath.dayKey(
+      DateTime.now().subtract(const Duration(days: 730)),
+    );
+    final (lo, hi) = _dayWindow(cutoff, null);
+    for (var i = lo; i < hi; i++) {
+      final tx = _transactions[i];
+      if (tx.isTransfer) continue;
+      index.add(
+        title: tx.title,
+        isExpense: tx.isExpense,
+        category: tx.category,
+        wallet: tx.paymentMethod,
+        amount: tx.amount,
+        date: tx.date,
+      );
+    }
+    return _titleIndexCache = index;
+  }
+
+  /// Best guess for what the user is typing, or null. Only returns a
+  /// category / wallet that still exists.
+  TitleSuggestion? suggestFor(String title) {
+    final s = _titleIndex.suggest(title);
+    if (s == null) return null;
+    final categories = s.isExpense ? expenseCategories : incomeCategories;
+    if (!categories.contains(s.category) ||
+        !_wallets.any((w) => w.name == s.wallet)) {
+      return null;
+    }
+    return s;
+  }
+
+  // ==========================================
+  // TEMPLATES (favourite entries)
+  // ==========================================
+  List<TemplateItem> _templates = [];
+  List<TemplateItem> get templates => _templates;
+
+  void loadTemplates() {
+    _templates = _templateBox.values.toList()
+      ..sort((a, b) {
+        final byUse = b.uses.compareTo(a.uses);
+        return byUse != 0 ? byUse : a.title.compareTo(b.title);
+      });
+    notifyListeners();
+  }
+
+  Future<void> addTemplate(TemplateItem template) async {
+    template.title = template.title.trim();
+    template.amount = roundMoney(template.amount);
+    if (template.title.isEmpty) return;
+    await _templateBox.add(template);
+    loadTemplates();
+  }
+
+  /// Saves a transaction as a template (does nothing if an identical one exists).
+  Future<bool> saveAsTemplate(Transaction tx) async {
+    final exists = _templates.any(
+      (t) =>
+          t.title.toLowerCase() == tx.title.trim().toLowerCase() &&
+          t.category == tx.category &&
+          t.paymentMethod == tx.paymentMethod &&
+          t.isExpense == tx.isExpense &&
+          t.amount == roundMoney(tx.amount),
+    );
+    if (exists) return false;
+    await addTemplate(
+      TemplateItem(
+        id: newId(),
+        title: tx.title,
+        amount: tx.amount,
+        isExpense: tx.isExpense,
+        category: tx.category,
+        paymentMethod: tx.paymentMethod,
+      ),
+    );
+    return true;
+  }
+
+  Future<void> updateTemplate(
+    TemplateItem template, {
+    required String title,
+    required double amount,
+  }) async {
+    final name = title.trim();
+    if (name.isEmpty) return;
+    template.title = name;
+    template.amount = roundMoney(amount);
+    await template.save();
+    loadTemplates();
+  }
+
+  Future<void> deleteTemplate(TemplateItem template) async {
+    await template.delete();
+    loadTemplates();
+  }
+
+  /// One-tap add. A template with amount 0 needs an [amount].
+  Future<bool> useTemplate(
+    TemplateItem template, {
+    double? amount,
+    DateTime? date,
+  }) async {
+    final value = roundMoney(amount ?? template.amount);
+    if (value <= 0) return false;
+    await addTransaction(
+      Transaction(
+        id: newId(),
+        title: template.title,
+        amount: value,
+        date: date ?? DateTime.now(),
+        isExpense: template.isExpense,
+        category: template.category,
+        paymentMethod: template.paymentMethod,
+      ),
+    );
+    template.uses++;
+    await template.save();
+    loadTemplates();
+    return true;
+  }
+
+  // ==========================================
+  // INSIGHTS
+  // ==========================================
+  List<Insight> get insights => _insightsCache ??= _computeInsights();
+
+  List<Insight> _computeInsights() {
+    final now = DateTime.now();
+    // The engine only looks ~100 days back (and at the budget cycle), so
+    // hand it just that slice of a large ledger.
+    final prevMonth = DateTime(now.year, now.month - 1, 1);
+    final cutoff = [
+      BudgetMath.dayKey(budgetStartDate),
+      BudgetMath.dayKey(now.subtract(const Duration(days: 101))),
+      BudgetMath.dayKey(prevMonth),
+    ].reduce((a, b) => a < b ? a : b);
+    final (lo, hi) = _dayWindow(cutoff, null);
+    return InsightEngine.compute(
+      transactions: _transactions.sublist(lo, hi),
+      now: now,
+      cycleStart: budgetStartDate,
+      cycleEnd: budgetEndDate,
+      remainingBalance: realRemainingBalance,
+    );
+  }
+
+  /// Everything you own minus what you owe: wallets + lent - borrowed.
+  double get netWorth => roundMoney(totalBalance + activeOwedToMe - activeIOwe);
+
+  /// Translates [template] and fills `{name}` style placeholders.
+  String tf(String template, Map<String, String> args) {
+    var text = t(template);
+    args.forEach((key, value) => text = text.replaceAll('{$key}', value));
+    return text;
+  }
+
+  // ==========================================
+  // ENVELOPE BUDGETS (limit + unused money carried over)
+  // ==========================================
+  Set<String> get _rolloverSet => _memo<Set<String>>('rollover', () {
+    final raw = _settings.get('categoryRollover');
+    if (raw is! List) return const <String>{};
+    return {for (final e in raw) e.toString()};
+  });
+
+  bool isRollover(String category) => _rolloverSet.contains(category);
+
+  void setCategoryRollover(String category, bool enabled) {
+    final set = Set<String>.of(_rolloverSet);
+    if (enabled) {
+      set.add(category);
+    } else {
+      set.remove(category);
+    }
+    _settings.put('categoryRollover', set.toList());
+    notifyListeners();
+  }
+
+  double? categoryLimit(String category) => categoryBudgets[category];
+
+  /// Unused money from earlier cycles (0 when carry-over is off).
+  double categoryCarry(String category) => _carries[category] ?? 0;
+
+  /// Carry-over of every category that has a limit and the switch on.
+  /// One pass over the ledger buckets spending into earlier cycles (up to 24).
+  Map<String, double> get _carries => _memo<Map<String, double>>('carries', () {
+    final budgets = categoryBudgets;
+    final rollover = _rolloverSet;
+    final active = <String>{
+      for (final e in budgets.entries)
+        if (e.value > 0 && rollover.contains(e.key)) e.key,
+    };
+    if (active.isEmpty) return const <String, double>{};
+
+    const maxCycles = 24;
+    final buckets = {
+      for (final c in active) c: List<double>.filled(maxCycles + 1, 0.0),
+    };
+    final deepest = <String, int>{};
+    final calendarMonths = _budgetStartDate == null;
+    final start = budgetStartDate;
+    final duration = budgetDuration;
+    for (final tx in _transactions) {
+      if (!tx.isExpense || tx.isTransfer) continue;
+      final bucket = buckets[tx.category];
+      if (bucket == null) continue;
+      final k = EnvelopeMath.cycleIndex(
+        currentStart: start,
+        date: tx.date,
+        durationDays: duration,
+        calendarMonths: calendarMonths,
+      );
+      if (k < 1 || k > maxCycles) continue;
+      bucket[k] += tx.amount;
+      if (k > (deepest[tx.category] ?? 0)) deepest[tx.category] = k;
+    }
+    final result = <String, double>{};
+    for (final c in active) {
+      final depth = deepest[c] ?? 0;
+      if (depth == 0) continue;
+      final spent = [for (var k = depth; k >= 1; k--) buckets[c]![k]];
+      result[c] = EnvelopeMath.carryIn(
+        limit: budgets[c]!,
+        spentPreviousCycles: spent,
+      );
+    }
+    return result;
+  });
+
+  /// Limit + carried-over money for the current cycle.
+  double categoryAvailable(String category) {
+    final limit = categoryBudgets[category];
+    if (limit == null) return 0;
+    return roundMoney(limit + categoryCarry(category));
+  }
+
+  /// Sum of all category limits (money handed out to envelopes).
+  double get totalAllocated => sumMoney(categoryBudgets.values);
+
+  /// Money you can spend this cycle that no envelope has claimed yet.
+  /// Negative = more is allocated than is available.
+  double get unallocated => roundMoney(spendableIncome - totalAllocated);
 
   // ==========================================
   // SAVINGS GOALS

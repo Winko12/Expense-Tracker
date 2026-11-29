@@ -32,10 +32,7 @@ class RecurringScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
     final items = provider.recurringItems;
 
     return Scaffold(

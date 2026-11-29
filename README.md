@@ -10,6 +10,11 @@ Built with Flutter, Provider and Hive. All data stays on the phone.
 - Transfers between wallets (not counted as income or expense)
 - Recurring transactions (weekly / monthly)
 - Savings goals with progress and a monthly target
+- Smart entry: title -> category / wallet / usual amount are filled from your history; templates (favourites) with one-tap add; repeat a transaction
+- Advanced filter (type, categories, wallets, amount range, date range) on top of search
+- Insights: spending pace and projection, month-over-month changes, unusual expenses, savings rate, net worth
+- Envelope budgets: category limits, optional carry-over of unused money, allocated vs unallocated
+- Privacy mode (hides amounts), screenshot block (Android), configurable auto-lock
 - Notes and receipt photos on transactions
 - Category limit alerts at 80% and 100% (local notification)
 - First-run tour, long-press app icon shortcuts (Add expense / Add income)
@@ -50,3 +55,20 @@ flutter test
   translation, so new UI text cannot silently stay English.
 - Requires a recent Flutter (3.44+): `local_auth`, `image_picker` and
   `quick_actions` need it.
+
+## Performance
+Measured with real Hive on a desktop VM (a phone is typically 2-4x slower):
+
+| rows | screen getters | add a transaction | rename a category | open (encrypted) |
+|------|----------------|-------------------|-------------------|------------------|
+| 10,000 | 1-15 ms | ~4 ms | ~50 ms | ~55 ms |
+| 50,000 | 1-60 ms | ~5 ms | ~240 ms | ~230 ms |
+
+Hive keeps everything in memory, so a ledger of this size needs no SQLite /
+Drift. `test/performance_test.dart` guards against slow-downs (10,000 rows).
+Large lists are never re-sorted or fully scanned per frame: the month is found
+by binary search, balances use prefix sums, and expensive results are memoised
+until the next change.
+
+Switch to Drift only if you expect hundreds of thousands of rows or need
+server-side style queries.

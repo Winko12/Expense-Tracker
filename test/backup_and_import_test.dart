@@ -3,6 +3,7 @@ import 'package:expense_tracker/models/category_item.dart';
 import 'package:expense_tracker/models/debt_item.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
+import 'package:expense_tracker/models/template_item.dart';
 import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/models/wallet_item.dart';
 import 'package:expense_tracker/services/backup_codec.dart';
@@ -16,6 +17,7 @@ void main() {
       'savingsValue': 20.0,
       'reminderHour': 20,
       'categoryBudgets': <String, double>{'Food': 50000.0},
+      'categoryRollover': <String>['Food'],
     },
     categories: [CategoryItem(id: '1', name: 'Food', isExpense: true)],
     wallets: [WalletItem(id: '1', name: 'Cash')],
@@ -66,6 +68,17 @@ void main() {
         lastGenerated: DateTime(2026, 10, 31),
       ),
     ],
+    templates: [
+      TemplateItem(
+        id: 't1',
+        title: 'Coffee',
+        amount: 1500,
+        isExpense: true,
+        category: 'Food',
+        paymentMethod: 'Cash',
+        uses: 4,
+      ),
+    ],
     goals: [
       GoalItem(
         id: 'g1',
@@ -92,6 +105,9 @@ void main() {
       expect(back.debts.single.settledDate, DateTime(2026, 11, 5));
       expect(back.recurring.single.lastGenerated, DateTime(2026, 10, 31));
       expect(back.recurring.single.isActive, isTrue);
+      expect(back.templates.single.title, 'Coffee');
+      expect(back.templates.single.uses, 4);
+      expect(back.settings['categoryRollover'], ['Food']);
       expect(back.goals.single.name, 'Phone');
       expect(back.goals.single.savedAmount, 250);
       expect(back.goals.single.deadline, DateTime(2027, 3, 1));

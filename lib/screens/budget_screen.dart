@@ -45,10 +45,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
 
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    final format = provider.moneyFormat;
 
     return SingleChildScrollView(
       padding: EdgeInsets.only(

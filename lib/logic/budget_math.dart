@@ -33,10 +33,18 @@ class BudgetMath {
     return roundMoney(locked);
   }
 
+  /// yyyymmdd as an int. Comparing these is much cheaper than creating
+  /// DateTime objects, which matters with tens of thousands of rows.
+  static int dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
+  /// Whole days since 1970-01-01 (calendar day, ignores the time).
+  static int epochDay(DateTime d) =>
+      DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
+
   /// True when [date] is inside [start]..[end] (both inclusive, by day).
   static bool inRange(DateTime date, DateTime start, DateTime end) {
-    final d = dateOnly(date);
-    return !d.isBefore(dateOnly(start)) && !d.isAfter(dateOnly(end));
+    final k = dayKey(date);
+    return k >= dayKey(start) && k <= dayKey(end);
   }
 
   /// Last day of the month that contains [d].

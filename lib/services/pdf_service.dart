@@ -3,15 +3,14 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../logic/money_format.dart';
 import '../providers/expense_provider.dart';
 
 class PdfService {
   static Future<void> exportBudgetReport(ExpenseProvider provider) async {
     final pdf = pw.Document();
-    final format = NumberFormat.currency(
-      symbol: '${provider.currencySymbol} ',
-      decimalDigits: 0,
-    );
+    // A report you export always shows the real numbers, even in privacy mode.
+    final format = MoneyFormat(provider.currencySymbol);
 
     pdf.addPage(
       pw.Page(

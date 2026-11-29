@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../logic/money.dart';
+import '../models/template_item.dart';
 import '../services/receipt_service.dart';
 import '../models/transaction.dart';
 import '../providers/expense_provider.dart';
@@ -33,6 +34,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
+
+  // Smart auto-fill: what the user already chose by hand is never overwritten.
+  bool _typeTouched = false;
+  bool _categoryTouched = false;
+  bool _walletTouched = false;
+  bool _amountTouched = false;
+  bool _autoFilled = false;
+  TextEditingController? _titleField; // the Autocomplete's own controller
   String? _receiptPath;
   String? _originalReceipt;
   bool _saved = false;
@@ -70,6 +79,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
+    _titleField?.removeListener(_onTitleChanged);
     _noteController.dispose();
     // A photo that was picked but never saved would stay on disk forever.
     if (!_saved && _receiptPath != _originalReceipt) {
@@ -139,6 +149,110 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ),
     );
     Navigator.pop(context);
+  }
+
+  void _onTitleChanged() {
+    final field = _titleField;
+    if (field == null) return;
+    _titleController.text = field.text;
+    _autoFill(field.text);
+  }
+
+  /// Fills type, category, wallet and the usual amount from past entries
+  /// with the same / similar title. Only for new entries.
+  void _autoFill(String title) {
+    if (widget.existingTransaction != null || !mounted) return;
+    final provider = Provider.of<ExpenseProvider>(context, listen: false);
+    final s = provider.suggestFor(title);
+    if (s == null) return;
+    setState(() {
+      if (!_typeTouched) _isExpense = s.isExpense;
+      if (!_categoryTouched) _selectedCategory = s.category;
+      if (!_walletTouched) _selectedPaymentMethod = s.wallet;
+      if (!_amountTouched && s.lastAmount > 0) {
+        _amountController.text = _plainAmount(s.lastAmount);
+        _liveAmount = s.lastAmount;
+      }
+      _autoFilled = true;
+    });
+  }
+
+  static String _plainAmount(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+
+  void _applyTemplate(TemplateItem t) {
+    _titleField?.text = t.title;
+    setState(() {
+      _titleController.text = t.title;
+      _isExpense = t.isExpense;
+      _selectedCategory = t.category;
+      _selectedPaymentMethod = t.paymentMethod;
+      _typeTouched = _categoryTouched = _walletTouched = true;
+      if (t.amount > 0) {
+        _amountController.text = _plainAmount(t.amount);
+        _liveAmount = t.amount;
+        _amountTouched = true;
+      }
+      _autoFilled = false;
+    });
+  }
+
+  Future<void> _saveAsTemplate(ExpenseProvider provider) async {
+    final title = _titleController.text.trim();
+    final amount = parseAmount(_amountController.text) ?? 0;
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(provider.t('Please enter a title'))),
+      );
+      return;
+    }
+    await provider.saveAsTemplate(
+      Transaction(
+        id: newId(),
+        title: title,
+        amount: amount,
+        date: DateTime.now(),
+        isExpense: _isExpense,
+        category: _selectedCategory,
+        paymentMethod: _selectedPaymentMethod,
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(provider.t('Template saved'))));
+  }
+
+  Widget _buildTemplateChips(ExpenseProvider provider) {
+    final format = provider.moneyFormat;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: SizedBox(
+        height: 40,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: provider.templates.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, i) {
+            final t = provider.templates[i];
+            return ActionChip(
+              avatar: Icon(
+                t.isExpense
+                    ? CupertinoIcons.minus_circle
+                    : CupertinoIcons.plus_circle,
+                size: 16,
+                color: t.isExpense ? Colors.red : Colors.green,
+              ),
+              label: Text(
+                t.amount > 0
+                    ? '${t.title} • ${format.format(t.amount)}'
+                    : t.title,
+              ),
+              onPressed: () => _applyTemplate(t),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _pickReceipt(ImageSource source) async {
@@ -353,10 +467,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       child: Text(provider.t('Income')),
                     ),
                   },
-                  onValueChanged: (val) => setState(() => _isExpense = val!),
+                  onValueChanged: (val) => setState(() {
+                    _isExpense = val!;
+                    _typeTouched = true;
+                  }),
                 ),
               ),
               const SizedBox(height: 24),
+
+              // Quick-add chips from saved templates
+              if (widget.existingTransaction == null &&
+                  provider.templates.isNotEmpty)
+                _buildTemplateChips(provider),
 
               // USING OUR NEW EXTRACTED WIDGETS!
               // NEW: SMART AUTO-COMPLETE TITLE FIELD
@@ -373,15 +495,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   });
                 },
                 onSelected: (String selection) {
-                  _titleController.text = selection; // Auto-fill!
+                  _titleController.text = selection;
+                  _autoFill(selection); // type, category, wallet, amount
                 },
                 fieldViewBuilder:
                     (context, controller, focusNode, onEditingComplete) {
                       // If the user isn't using auto-suggest, keep tracking what they type manually
+                      // Listen once (this builder runs on every rebuild).
+                      if (!identical(_titleField, controller)) {
+                        _titleField?.removeListener(_onTitleChanged);
+                        _titleField = controller;
+                        controller.addListener(_onTitleChanged);
+                      }
                       _titleController.text = controller.text;
-                      controller.addListener(() {
-                        _titleController.text = controller.text;
-                      });
 
                       // If it's an existing transaction, pre-fill the autocomplete box
                       if (widget.existingTransaction != null &&
@@ -444,11 +570,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 onChanged: (val) {
                   setState(() {
+                    _amountTouched = true;
                     _liveAmount = parseAmount(val) ?? 0.0;
                   });
                 },
               ),
               // const SizedBox(height: 4),
+
+              if (_autoFilled && widget.existingTransaction == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8, left: 4),
+                  child: Text(
+                    provider.t('Filled from your history'),
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ),
 
               // 2. SMART WARNING LOGIC!
               Builder(
@@ -501,17 +637,33 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 value: _selectedCategory,
                 items: currentCategories,
                 icon: CupertinoIcons.folder,
-                onChanged: (v) => setState(() => _selectedCategory = v!),
+                onChanged: (v) => setState(() {
+                  _selectedCategory = v!;
+                  _categoryTouched = true;
+                }),
               ),
               IOSDropdown(
                 value: _selectedPaymentMethod,
                 items: paymentMethods,
                 icon: CupertinoIcons.creditcard,
-                onChanged: (v) => setState(() => _selectedPaymentMethod = v!),
+                onChanged: (v) => setState(() {
+                  _selectedPaymentMethod = v!;
+                  _walletTouched = true;
+                }),
               ),
 
               // Note + receipt photo
               _buildNoteAndReceipt(provider),
+
+              if (widget.existingTransaction == null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _saveAsTemplate(provider),
+                    icon: const Icon(CupertinoIcons.star, size: 16),
+                    label: Text(provider.t('Save as Template')),
+                  ),
+                ),
 
               // iOS Date Picker Button
               GestureDetector(
