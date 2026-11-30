@@ -6,8 +6,17 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../logic/debt_math.dart';
+import '../models/debt_item.dart';
 import '../providers/expense_provider.dart';
-import '../widgets/common/add_debt_bottom_sheet.dart'; // Make sure this is imported!
+import '../widgets/common/add_debt_bottom_sheet.dart';
+import '../widgets/debts/debt_details_sheet.dart';
+import '../widgets/debts/payment_sheet.dart';
+import '../widgets/debts/person_debts_sheet.dart';
+import '../widgets/debts/split_bill_sheet.dart';
+import '../widgets/help_button.dart';
+
+enum _Mode { active, people, settled }
 
 class DebtsScreen extends StatefulWidget {
   const DebtsScreen({super.key});
@@ -17,7 +26,7 @@ class DebtsScreen extends StatefulWidget {
 }
 
 class _DebtsScreenState extends State<DebtsScreen> {
-  bool _showActive = true;
+  _Mode _mode = _Mode.active;
   final ScrollController _scrollController = ScrollController();
   int _limit = 15;
 
@@ -38,29 +47,344 @@ class _DebtsScreenState extends State<DebtsScreen> {
     super.dispose();
   }
 
+  Widget _pill(String text, Color color, IconData icon) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: color, size: 14),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            color: color,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<bool?> _confirm(
+    BuildContext context,
+    ExpenseProvider provider,
+    String title, {
+    required String action,
+    bool destructive = false,
+  }) {
+    return showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(title),
+        actions: [
+          CupertinoDialogAction(
+            child: Text(provider.t('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: destructive,
+            isDefaultAction: !destructive,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dueChip(ExpenseProvider provider, DateTime due) {
+    final color = dueColor(due);
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        dueLabel(provider, due),
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _debtCard(
+    BuildContext context,
+    ExpenseProvider provider,
+    DebtItem debt,
+    bool isDark,
+  ) {
+    final format = provider.moneyFormat;
+    final color = debt.isOwedToMe
+        ? CupertinoColors.activeGreen
+        : CupertinoColors.destructiveRed;
+    final icon = debt.isOwedToMe
+        ? CupertinoIcons.arrow_down_left_circle_fill
+        : CupertinoIcons.arrow_up_right_circle_fill;
+    final paid = provider.paidOf(debt);
+    final left = provider.remainingOf(debt);
+    final partly = !debt.isSettled && paid > 0;
+
+    final subtitle = StringBuffer(
+      '${debt.paymentMethod} • ${DateFormat('MMM dd, yyyy').format(debt.date)}',
+    );
+    if (debt.note.isNotEmpty) subtitle.write(' • ${debt.note}');
+
+    return Dismissible(
+      key: Key(debt.id),
+      direction: DismissDirection.horizontal,
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: CupertinoColors.activeBlue,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 20),
+        child: Icon(
+          debt.isSettled
+              ? CupertinoIcons.arrow_uturn_left
+              : CupertinoIcons.money_dollar_circle_fill,
+          color: Colors.white,
+          size: 28,
+        ),
+      ),
+      secondaryBackground: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: CupertinoColors.destructiveRed,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        child: const Icon(CupertinoIcons.trash, color: Colors.white, size: 28),
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.endToStart) {
+          final ok = await _confirm(
+            context,
+            provider,
+            provider.t('Are you sure?'),
+            action: provider.t('Delete'),
+            destructive: true,
+          );
+          if (ok == true) provider.deleteDebt(debt);
+          return ok;
+        }
+        if (debt.isSettled) {
+          final ok = await _confirm(
+            context,
+            provider,
+            '${provider.t('Unsettle')}?',
+            action: provider.t('Unsettle'),
+          );
+          if (ok == true) provider.unsettleDebt(debt);
+          return ok;
+        }
+        // swipe right on an open debt: record a payment, keep the card
+        if (context.mounted) showPaymentSheet(context, provider, debt);
+        return false;
+      },
+      child: GestureDetector(
+        onTap: () => showDebtDetails(context, provider, debt),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: color, size: 36),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          debt.personName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle.toString(),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (debt.isSettled && debt.settledDate != null)
+                          Text(
+                            '${provider.t('Settled')}: ${DateFormat('MMM dd, yyyy').format(debt.settledDate!)}',
+                            style: const TextStyle(
+                              color: CupertinoColors.activeBlue,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          )
+                        else if (debt.dueDate != null)
+                          _dueChip(provider, debt.dueDate!),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        format.format(debt.isSettled ? debt.amount : left),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                          color: color,
+                        ),
+                      ),
+                      if (partly)
+                        Text(
+                          '${provider.t('of')} ${format.format(debt.amount)}',
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 11,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              if (partly) ...[
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: DebtMath.progress(debt.amount, paid),
+                  minHeight: 5,
+                  color: color,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ).animate().fade().slideX(begin: 0.05, end: 0);
+  }
+
+  Widget _personCard(
+    BuildContext context,
+    ExpenseProvider provider,
+    PersonDebtSummary person,
+    bool isDark,
+  ) {
+    final format = provider.moneyFormat;
+    return GestureDetector(
+      onTap: () => showPersonDebtsSheet(context, person),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              child: Text(
+                person.name.isEmpty ? '?' : person.name.characters.first,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    person.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Text(
+                    '${person.debts.length} ${provider.t('open')}',
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  if (person.nextDue != null)
+                    _dueChip(provider, person.nextDue!),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (person.owedToMe > 0)
+                  Text(
+                    '+ ${format.format(person.owedToMe)}',
+                    style: const TextStyle(
+                      color: CupertinoColors.activeGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                if (person.iOwe > 0)
+                  Text(
+                    '- ${format.format(person.iOwe)}',
+                    style: const TextStyle(
+                      color: CupertinoColors.destructiveRed,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ).animate().fade(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final format = provider.moneyFormat;
+    final settledView = _mode == _Mode.settled;
 
-    final fullList = _showActive ? provider.activeDebts : provider.settledDebts;
-    final hasMore = fullList.length > _limit;
+    final fullList = settledView ? provider.settledDebts : provider.activeDebts;
+    final people = provider.debtsByPerson;
+    final itemCount = _mode == _Mode.people ? people.length : fullList.length;
+    final hasMore = _mode != _Mode.people && fullList.length > _limit;
     final displayList = fullList.take(_limit).toList();
 
-    // DASHBOARD MATH
-    final owedToMe = _showActive
-        ? provider.activeOwedToMe
-        : provider.settledOwedToMe;
-    final iOwe = _showActive ? provider.activeIOwe : provider.settledIOwe;
-    final netDebt = _showActive
-        ? provider.activeNetDebt
-        : provider.settledNetDebt;
+    final owedToMe = settledView
+        ? provider.settledOwedToMe
+        : provider.activeOwedToMe;
+    final iOwe = settledView ? provider.settledIOwe : provider.activeIOwe;
+    final netDebt = settledView
+        ? provider.settledNetDebt
+        : provider.activeNetDebt;
 
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        // 1. APP BAR
         SliverAppBar(
           pinned: true,
           backgroundColor: Colors.transparent,
@@ -79,9 +403,15 @@ class _DebtsScreenState extends State<DebtsScreen> {
             provider.t('Debts'),
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
+          actions: [
+            const HelpButton(chapter: 'debts'),
+            IconButton(
+              tooltip: provider.t('Split Bill'),
+              icon: const Icon(CupertinoIcons.person_2),
+              onPressed: () => showSplitBillSheet(context, provider),
+            ),
+          ],
         ),
-
-        // 2. NEW: DEBTS DASHBOARD HEADER!
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
@@ -105,69 +435,20 @@ class _DebtsScreenState extends State<DebtsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: CupertinoColors.activeGreen.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            CupertinoIcons.arrow_down_left,
-                            color: CupertinoColors.activeGreen,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${provider.t('Owed to Me')}: ${format.format(owedToMe)}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              color: CupertinoColors.activeGreen,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _pill(
+                      '${provider.t('Owed to Me')}: ${format.format(owedToMe)}',
+                      CupertinoColors.activeGreen,
+                      CupertinoIcons.arrow_down_left,
                     ),
-                    const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: CupertinoColors.destructiveRed.withValues(
-                          alpha: 0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            CupertinoIcons.arrow_up_right,
-                            color: CupertinoColors.destructiveRed,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${provider.t('I Owe')}: ${format.format(iOwe)}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              color: CupertinoColors.destructiveRed,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _pill(
+                      '${provider.t('I Owe')}: ${format.format(iOwe)}',
+                      CupertinoColors.destructiveRed,
+                      CupertinoIcons.arrow_up_right,
                     ),
                   ],
                 ),
@@ -175,8 +456,6 @@ class _DebtsScreenState extends State<DebtsScreen> {
             ).animate().fade().slideY(begin: -0.1, end: 0),
           ),
         ),
-
-        // 3. TOGGLE
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -186,33 +465,36 @@ class _DebtsScreenState extends State<DebtsScreen> {
                 color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: CupertinoSlidingSegmentedControl<bool>(
-                groupValue: _showActive,
+              child: CupertinoSlidingSegmentedControl<_Mode>(
+                groupValue: _mode,
                 children: {
-                  true: Padding(
+                  _Mode.active: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Text(provider.t('Active')),
                   ),
-                  false: Padding(
+                  _Mode.people: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text(provider.t('By Person')),
+                  ),
+                  _Mode.settled: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Text(provider.t('Settled')),
                   ),
                 },
                 onValueChanged: (val) => setState(() {
-                  _showActive = val!;
+                  _mode = val ?? _Mode.active;
                   _limit = 15;
                 }),
               ),
             ),
           ),
         ),
-
-        // 4. LIST WITH TAP TO EDIT
-        if (displayList.isEmpty)
+        if (itemCount == 0)
           SliverFillRemaining(
+            hasScrollBody: false,
             child: Center(
               child: Text(
-                provider.t('No transactions found.'),
+                provider.t('No debts here yet.'),
                 style: const TextStyle(color: Colors.grey),
               ),
             ),
@@ -221,250 +503,36 @@ class _DebtsScreenState extends State<DebtsScreen> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                if (index == displayList.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(20.0),
-                    child: Center(child: CupertinoActivityIndicator()),
-                  );
-                }
-
-                final debt = displayList[index];
-                final color = debt.isOwedToMe
-                    ? CupertinoColors.activeGreen
-                    : CupertinoColors.destructiveRed;
-                final icon = debt.isOwedToMe
-                    ? CupertinoIcons.arrow_down_left_circle_fill
-                    : CupertinoIcons.arrow_up_right_circle_fill;
-
-                String dateString;
-                if (debt.isSettled && debt.settledDate != null) {
-                  final String actionStr = provider.t(
-                    debt.isOwedToMe ? 'Lent' : 'Borrowed',
-                  );
-                  dateString =
-                      '${debt.paymentMethod} • $actionStr: ${DateFormat('MMM dd').format(debt.date)} • ${provider.t('Settled')}: ${DateFormat('MMM dd').format(debt.settledDate!)}';
-                } else {
-                  dateString =
-                      '${debt.paymentMethod} • ${DateFormat('MMM dd, yyyy').format(debt.date)}';
-                }
-
-                return Dismissible(
-                  key: Key(debt.id),
-                  direction: DismissDirection.horizontal,
-                  background: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: CupertinoColors.activeBlue,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 20),
-                    child: Icon(
-                      debt.isSettled
-                          ? CupertinoIcons.arrow_uturn_left
-                          : CupertinoIcons.checkmark_seal_fill,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  secondaryBackground: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: CupertinoColors.destructiveRed,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    child: const Icon(
-                      CupertinoIcons.trash,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  confirmDismiss: (direction) async {
-                    if (direction == DismissDirection.endToStart) {
-                      final confirm = await showCupertinoDialog<bool>(
-                        context: context,
-                        builder: (ctx) => CupertinoAlertDialog(
-                          title: Text(provider.t('Are you sure?')),
-                          actions: [
-                            CupertinoDialogAction(
-                              child: Text(provider.t('Cancel')),
-                              onPressed: () => Navigator.pop(ctx, false),
-                            ),
-                            CupertinoDialogAction(
-                              isDestructiveAction: true,
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: Text(provider.t('Delete')),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true) provider.deleteDebt(debt);
-                      return confirm;
-                    } else {
-                      final actionText = debt.isSettled
-                          ? provider.t('Unsettle')
-                          : provider.t('Settle');
-                      final confirm = await showCupertinoDialog<bool>(
-                        context: context,
-                        builder: (ctx) => CupertinoAlertDialog(
-                          title: Text('$actionText?'),
-                          actions: [
-                            CupertinoDialogAction(
-                              child: Text(provider.t('Cancel')),
-                              onPressed: () => Navigator.pop(ctx, false),
-                            ),
-                            CupertinoDialogAction(
-                              isDefaultAction: true,
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: Text(actionText),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true) {
-                        if (debt.isSettled) {
-                          provider.unsettleDebt(debt);
-                        } else {
-                          provider.settleDebt(debt);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(provider.t('Transaction saved!')),
-                                backgroundColor: Colors.green,
-                              ),
-                            );
-                          }
-                        }
-                      }
-                      return confirm;
-                    }
-                  },
-                  // NEW: GESTURE DETECTOR OPENS EDIT MODE!
-                  child: GestureDetector(
-                    onTap: () => showAddDebtBottomSheet(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  if (_mode == _Mode.people) {
+                    return _personCard(
                       context,
                       provider,
-                      existingDebt: debt,
-                    ),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.03),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(icon, color: color, size: 36),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  debt.personName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Builder(
-                                  builder: (context) {
-                                    String dateString;
-                                    if (debt.isSettled &&
-                                        debt.settledDate != null) {
-                                      // If settled, show BOTH dates!
-                                      final String actionStr = provider.t(
-                                        debt.isOwedToMe ? 'Lent' : 'Borrowed',
-                                      );
-                                      dateString =
-                                          '${debt.paymentMethod} • $actionStr: ${DateFormat('MMM dd').format(debt.date)} • ${provider.t('Settled')}: ${DateFormat('MMM dd').format(debt.settledDate!)}';
-                                    } else {
-                                      // If active, just show the original date
-                                      dateString =
-                                          '${debt.paymentMethod} • ${DateFormat('MMM dd, yyyy').format(debt.date)}';
-                                    }
-
-                                    return Text(
-                                      dateString,
-                                      style: const TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 12,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    );
-                                  },
-                                ),
-                                Text(
-                                  '${provider.t('Date')}: ${DateFormat('MMM dd, yyyy').format(debt.date)}',
-                                  style: const TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                if (debt.isSettled && debt.settledDate != null)
-                                  Text(
-                                    '${provider.t('Settled')}: ${DateFormat('MMM dd, yyyy').format(debt.settledDate!)}',
-                                    style: const TextStyle(
-                                      color: CupertinoColors.activeBlue,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                Text(
-                                  '${debt.paymentMethod} • ${DateFormat('MMM dd').format(debt.date)}',
-                                  style: const TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                format.format(debt.amount),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
-                                  color: color,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                provider.t(
-                                  debt.isSettled ? 'Settled' : 'Active',
-                                ),
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ).animate().fade().slideX(begin: 0.05, end: 0);
-              }, childCount: displayList.length + (hasMore ? 1 : 0)),
+                      people[index],
+                      isDark,
+                    );
+                  }
+                  if (index == displayList.length) {
+                    return const Padding(
+                      padding: EdgeInsets.all(20.0),
+                      child: Center(child: CupertinoActivityIndicator()),
+                    );
+                  }
+                  return _debtCard(
+                    context,
+                    provider,
+                    displayList[index],
+                    isDark,
+                  );
+                },
+                childCount: _mode == _Mode.people
+                    ? people.length
+                    : displayList.length + (hasMore ? 1 : 0),
+              ),
             ),
           ),
+        const SliverToBoxAdapter(child: SizedBox(height: 90)),
       ],
     );
   }

@@ -84,6 +84,107 @@ class NotificationService {
     return false;
   }
 
+  static const int _reportReminderId = 1002;
+
+  /// One-shot reminder for a debt's due date. [when] == null cancels it.
+  /// Matches DebtReminderScheduler in expense_provider.dart.
+  static Future<void> scheduleDebtReminder(
+    int id,
+    DateTime? when,
+    String title,
+    String body,
+  ) async {
+    try {
+      await _init();
+      await _plugin.cancel(id: id);
+      if (when == null) return;
+      final utc = when.toUtc();
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.utc(
+          utc.year,
+          utc.month,
+          utc.day,
+          utc.hour,
+          utc.minute,
+        ),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'debt_reminders',
+            'Debt reminders',
+            channelDescription: 'Reminds you when a debt is due',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (_) {}
+  }
+
+  /// "Your report is ready": mode 0 = off, 1 = every Monday, 2 = every 1st
+  /// of the month, at 10:00. (A month repeat follows the UTC day, which is
+  /// the local day for time zones up to UTC+10.)
+  /// Matches ReportReminderScheduler in expense_provider.dart.
+  static Future<bool> syncReportReminder(
+    int mode,
+    String title,
+    String body,
+  ) async {
+    try {
+      await _init();
+      if (mode == 0) {
+        await _plugin.cancel(id: _reportReminderId);
+        return true;
+      }
+      if (!await _requestPermission()) return false;
+      final now = DateTime.now();
+      DateTime local;
+      if (mode == 1) {
+        local = DateTime(now.year, now.month, now.day, 10);
+        while (local.weekday != DateTime.monday || !local.isAfter(now)) {
+          local = DateTime(local.year, local.month, local.day + 1, 10);
+        }
+      } else {
+        local = DateTime(now.year, now.month, 1, 10);
+        if (!local.isAfter(now)) {
+          local = DateTime(now.year, now.month + 1, 1, 10);
+        }
+      }
+      final utc = local.toUtc();
+      await _plugin.zonedSchedule(
+        id: _reportReminderId,
+        title: title,
+        body: body,
+        scheduledDate: tz.TZDateTime.utc(
+          utc.year,
+          utc.month,
+          utc.day,
+          utc.hour,
+          utc.minute,
+        ),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'report_reminders',
+            'Report reminders',
+            channelDescription: 'Tells you when your report is ready',
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: mode == 1
+            ? DateTimeComponents.dayOfWeekAndTime
+            : DateTimeComponents.dayOfMonthAndTime,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Matches ReminderScheduler in expense_provider.dart.
   /// Returns false if notifications are not allowed.
   static Future<bool> syncDailyReminder(

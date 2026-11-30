@@ -28,6 +28,14 @@ class DebtItem extends HiveObject {
   @HiveField(7)
   DateTime? settledDate;
 
+  /// Optional: when the money should be paid back (drives the reminder).
+  @HiveField(8)
+  DateTime? dueDate;
+
+  /// Optional note, e.g. the bill this debt came from.
+  @HiveField(9, defaultValue: '')
+  String note;
+
   DebtItem({
     required this.id,
     required this.personName,
@@ -37,6 +45,8 @@ class DebtItem extends HiveObject {
     this.isSettled = false,
     required this.paymentMethod,
     this.settledDate,
+    this.dueDate,
+    this.note = '',
   });
 
   DebtItem copy() => DebtItem(
@@ -48,5 +58,7 @@ class DebtItem extends HiveObject {
     isSettled: isSettled,
     paymentMethod: paymentMethod,
     settledDate: settledDate,
+    dueDate: dueDate,
+    note: note,
   );
 }

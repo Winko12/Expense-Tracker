@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../logic/money.dart';
 import '../models/category_item.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/help_button.dart';
 
 class CategorySettingsScreen extends StatefulWidget {
   const CategorySettingsScreen({super.key});
@@ -121,6 +122,7 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
             ),
           ),
           actions: [
+            const HelpButton(chapter: 'categories'),
             IconButton(
               icon: const Icon(CupertinoIcons.add, color: Colors.blue),
               onPressed: () => _showCategoryDialog(context, provider),

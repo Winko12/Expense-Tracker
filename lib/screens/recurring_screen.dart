@@ -7,6 +7,7 @@ import '../logic/money.dart';
 import '../logic/recurring_math.dart';
 import '../models/recurring_item.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/help_button.dart';
 
 /// Rules that create a transaction automatically every week / month.
 class RecurringScreen extends StatelessWidget {
@@ -42,6 +43,7 @@ class RecurringScreen extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         actions: [
+          const HelpButton(chapter: 'recurring'),
           IconButton(
             tooltip: provider.t('Add Recurring'),
             icon: const Icon(CupertinoIcons.add, color: Colors.blue),

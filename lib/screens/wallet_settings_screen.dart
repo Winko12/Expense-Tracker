@@ -9,6 +9,7 @@ import '../logic/money.dart';
 import '../models/wallet_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/common/transfer_bottom_sheet.dart';
+import '../widgets/help_button.dart';
 
 class WalletSettingsScreen extends StatelessWidget {
   const WalletSettingsScreen({super.key});
@@ -35,6 +36,7 @@ class WalletSettingsScreen extends StatelessWidget {
           ),
         ),
         actions: [
+          const HelpButton(chapter: 'wallets'),
           CupertinoDialogAction(
             child: Text(provider.t('Cancel')),
             onPressed: () => Navigator.pop(ctx),

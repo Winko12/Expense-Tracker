@@ -1,19 +1,23 @@
 import 'dart:ui'; // NEW: Required for ImageFilter (Blur)
 
+import 'package:expense_tracker/screens/debts_screen.dart';
+import 'package:expense_tracker/widgets/common/add_debt_bottom_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
-import '../widgets/common/add_debt_bottom_sheet.dart';
 import 'add_transaction_screen.dart';
 import 'budget_screen.dart';
-import 'debts_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
+import '../widgets/help_button.dart';
 
 class MainScreen extends StatefulWidget {
+  /// Lets other screens (the guide's "Try it" buttons) switch the tab.
+  static final ValueNotifier<int> tab = ValueNotifier<int>(0);
+
   const MainScreen({super.key});
 
   @override
@@ -22,6 +26,24 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    MainScreen.tab.addListener(_onTabRequested);
+  }
+
+  @override
+  void dispose() {
+    MainScreen.tab.removeListener(_onTabRequested);
+    super.dispose();
+  }
+
+  void _onTabRequested() {
+    if (MainScreen.tab.value != _currentIndex) {
+      setState(() => _currentIndex = MainScreen.tab.value);
+    }
+  }
 
   final List<Widget> _screens = [
     const HomeScreen(),
@@ -67,6 +89,11 @@ class _MainScreenState extends State<MainScreen> {
                 ),
                 backgroundColor: Colors.transparent,
                 elevation: 0,
+                actions: [
+                  HelpButton(
+                    chapter: _currentIndex == 3 ? 'budget' : 'welcome',
+                  ),
+                ],
                 flexibleSpace: ClipRect(
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
@@ -128,8 +155,10 @@ class _MainScreenState extends State<MainScreen> {
         // : null,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _currentIndex,
-          onDestinationSelected: (int index) =>
-              setState(() => _currentIndex = index),
+          onDestinationSelected: (int index) {
+            setState(() => _currentIndex = index);
+            MainScreen.tab.value = index; // keep the notifier in sync
+          },
           destinations: [
             NavigationDestination(
               icon: const Icon(CupertinoIcons.home),

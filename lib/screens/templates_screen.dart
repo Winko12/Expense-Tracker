@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../logic/money.dart';
 import '../models/template_item.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/help_button.dart';
 
 /// Saved quick entries. Tap "+" on a row to add it right now.
 class TemplatesScreen extends StatelessWidget {
@@ -130,6 +131,7 @@ class TemplatesScreen extends StatelessWidget {
           provider.t('Templates'),
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
+        actions: const [HelpButton(chapter: 'add')],
       ),
       body: items.isEmpty
           ? Center(

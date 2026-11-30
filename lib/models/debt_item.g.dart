@@ -24,13 +24,16 @@ class DebtItemAdapter extends TypeAdapter<DebtItem> {
       isOwedToMe: fields[4] as bool,
       isSettled: fields[5] as bool,
       paymentMethod: fields[6] == null ? 'Cash' : fields[6] as String,
+      settledDate: fields[7] as DateTime?,
+      dueDate: fields[8] as DateTime?,
+      note: fields[9] == null ? '' : fields[9] as String,
     );
   }
 
   @override
   void write(BinaryWriter writer, DebtItem obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -46,7 +49,11 @@ class DebtItemAdapter extends TypeAdapter<DebtItem> {
       ..writeByte(6)
       ..write(obj.paymentMethod)
       ..writeByte(7)
-      ..write(obj.settledDate);
+      ..write(obj.settledDate)
+      ..writeByte(8)
+      ..write(obj.dueDate)
+      ..writeByte(9)
+      ..write(obj.note);
   }
 
   @override

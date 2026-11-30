@@ -7,6 +7,7 @@ import '../logic/money.dart';
 import '../logic/money_format.dart';
 import '../providers/expense_provider.dart';
 import '../services/notification_service.dart';
+import '../widgets/help_button.dart';
 
 /// Envelope budgets: a limit per expense category for the current budget
 /// cycle. With "Carry over unused" the money left in an envelope moves into
@@ -80,6 +81,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
           provider.t('Category Budgets'),
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
+        actions: const [HelpButton(chapter: 'envelopes')],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

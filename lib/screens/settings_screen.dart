@@ -18,8 +18,11 @@ import '../services/backup_codec.dart';
 import '../services/backup_service.dart';
 import 'category_budgets_screen.dart';
 import 'category_settings_screen.dart';
+import '../guide/guide_content.dart';
 import 'goals_screen.dart';
+import 'guide_screen.dart';
 import 'recurring_screen.dart';
+import 'reports_screen.dart';
 import 'templates_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -162,6 +165,55 @@ class SettingsScreen extends StatelessWidget {
     } catch (_) {
       // cancelled or failed: keep the current setting
     }
+  }
+
+  // ---------- Report reminder ----------
+  String _reportReminderLabel(ExpenseProvider provider) {
+    switch (provider.reportReminder) {
+      case 1:
+        return provider.t('Every Monday');
+      case 2:
+        return provider.t('Every 1st of the month');
+    }
+    return provider.t('Off');
+  }
+
+  void _pickReportReminder(BuildContext context, ExpenseProvider provider) {
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        title: Text(provider.t('Report Reminder')),
+        actions: [
+          for (final mode in [0, 1, 2])
+            CupertinoActionSheetAction(
+              isDefaultAction: mode == provider.reportReminder,
+              onPressed: () async {
+                Navigator.pop(ctx);
+                final ok = await provider.setReportReminder(mode);
+                if (!ok && context.mounted) {
+                  _snack(
+                    context,
+                    provider.t(
+                      'Notifications are blocked. Allow them in system settings.',
+                    ),
+                  );
+                }
+              },
+              child: Text(
+                mode == 0
+                    ? provider.t('Off')
+                    : mode == 1
+                    ? provider.t('Every Monday')
+                    : provider.t('Every 1st of the month'),
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(provider.t('Cancel')),
+        ),
+      ),
+    );
   }
 
   // ---------- Auto-lock ----------
@@ -453,6 +505,38 @@ class SettingsScreen extends StatelessWidget {
                     builder: (context) => const CategoryBudgetsScreen(),
                   ),
                 ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.book_fill,
+                iconColor: Colors.indigoAccent,
+                title: provider.t('User Guide'),
+                trailingText:
+                    '${provider.guideDoneCount}/${guideChapters.length}',
+                onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(builder: (context) => const GuideScreen()),
+                ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.doc_chart_fill,
+                iconColor: Colors.green,
+                title: provider.t('Reports'),
+                onTap: () => Navigator.push(
+                  context,
+                  CupertinoPageRoute(
+                    builder: (context) => const ReportsScreen(),
+                  ),
+                ),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.bell_circle_fill,
+                iconColor: Colors.orange,
+                title: provider.t('Report Reminder'),
+                trailingText: _reportReminderLabel(provider),
+                onTap: () => _pickReportReminder(context, provider),
               ),
               const Divider(height: 0, indent: 56),
               _buildIOSListTile(

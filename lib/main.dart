@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'models/category_item.dart';
 import 'models/debt_item.dart';
+import 'models/debt_payment.dart';
 import 'models/goal_item.dart';
 import 'models/recurring_item.dart';
 import 'models/template_item.dart';
@@ -31,6 +32,7 @@ void main() async {
   Hive.registerAdapter(RecurringItemAdapter());
   Hive.registerAdapter(GoalItemAdapter());
   Hive.registerAdapter(TemplateItemAdapter());
+  Hive.registerAdapter(DebtPaymentAdapter());
 
   // 2. Open all boxes encrypted (migrates old plain-text data once)
   try {
@@ -45,6 +47,8 @@ void main() async {
     ..reminderScheduler = NotificationService.syncDailyReminder
     ..alertNotifier = NotificationService.showAlert
     ..screenSecureApplier = ScreenSecurityService.apply
+    ..debtReminderScheduler = NotificationService.scheduleDebtReminder
+    ..reportReminderScheduler = NotificationService.syncReportReminder
     ..loadCategories()
     ..loadWallets()
     ..loadTransactions()
@@ -53,8 +57,9 @@ void main() async {
     ..loadGoals()
     ..loadTemplates();
   await provider.applyRecurring();
-  provider
-      .applyScreenSecure(); // restore the screenshot block // create due recurring transactions
+  provider.applyScreenSecure(); // restore the screenshot block
+  provider.syncAllDebtReminders(); // due-date reminders (not awaited)
+  provider.syncReportReminder(); // create due recurring transactions
   provider.syncReminder(); // re-apply the daily reminder (not awaited)
 
   runApp(ChangeNotifierProvider.value(value: provider, child: const MyApp()));

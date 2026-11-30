@@ -7,6 +7,7 @@ import '../logic/goal_math.dart';
 import '../logic/money.dart';
 import '../models/goal_item.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/help_button.dart';
 
 /// Savings goals with progress, "add money" / "withdraw" and a monthly target.
 class GoalsScreen extends StatelessWidget {
@@ -49,6 +50,7 @@ class GoalsScreen extends StatelessWidget {
           ),
         ),
         actions: [
+          const HelpButton(chapter: 'goals'),
           CupertinoDialogAction(
             child: Text(provider.t('Cancel')),
             onPressed: () => Navigator.pop(ctx),

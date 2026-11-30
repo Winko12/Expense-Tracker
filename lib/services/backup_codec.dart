@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/category_item.dart';
 import '../models/debt_item.dart';
+import '../models/debt_payment.dart';
 import '../models/goal_item.dart';
 import '../models/recurring_item.dart';
 import '../models/template_item.dart';
@@ -18,6 +19,7 @@ class BackupData {
   final List<RecurringItem> recurring;
   final List<GoalItem> goals;
   final List<TemplateItem> templates;
+  final List<DebtPayment> debtPayments;
 
   const BackupData({
     required this.settings,
@@ -28,6 +30,7 @@ class BackupData {
     required this.recurring,
     this.goals = const [],
     this.templates = const [],
+    this.debtPayments = const [],
   });
 }
 
@@ -93,6 +96,18 @@ class BackupCodec {
             'isSettled': x.isSettled,
             'paymentMethod': x.paymentMethod,
             'settledDate': x.settledDate?.toIso8601String(),
+            'dueDate': x.dueDate?.toIso8601String(),
+            'note': x.note,
+          },
+      ],
+      'debtPayments': [
+        for (final p in d.debtPayments)
+          {
+            'id': p.id,
+            'debtId': p.debtId,
+            'amount': p.amount,
+            'date': p.date.toIso8601String(),
+            'paymentMethod': p.paymentMethod,
           },
       ],
       'recurring': [
@@ -210,6 +225,18 @@ class BackupCodec {
             settledDate: m['settledDate'] == null
                 ? null
                 : _date(m, 'settledDate'),
+            dueDate: m['dueDate'] == null ? null : _date(m, 'dueDate'),
+            note: m['note'] is String ? m['note'] as String : '',
+          ),
+      ],
+      debtPayments: [
+        for (final m in list('debtPayments'))
+          DebtPayment(
+            id: _str(m, 'id'),
+            debtId: _str(m, 'debtId'),
+            amount: _num(m, 'amount'),
+            date: _date(m, 'date'),
+            paymentMethod: _str(m, 'paymentMethod'),
           ),
       ],
       recurring: [

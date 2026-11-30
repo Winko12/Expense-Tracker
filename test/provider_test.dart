@@ -4,9 +4,12 @@ import 'dart:io';
 
 import 'package:expense_tracker/models/category_item.dart';
 import 'package:expense_tracker/models/debt_item.dart';
+import 'package:expense_tracker/models/debt_payment.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
 import 'package:expense_tracker/models/template_item.dart';
+import 'package:expense_tracker/logic/report_math.dart';
+import 'package:expense_tracker/logic/split_math.dart';
 import 'package:expense_tracker/logic/tx_filter.dart';
 import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/models/wallet_item.dart';
@@ -58,6 +61,9 @@ void main() {
     if (!Hive.isAdapterRegistered(5)) Hive.registerAdapter(GoalItemAdapter());
     if (!Hive.isAdapterRegistered(6))
       Hive.registerAdapter(TemplateItemAdapter());
+    if (!Hive.isAdapterRegistered(7)) {
+      Hive.registerAdapter(DebtPaymentAdapter());
+    }
     await Hive.openBox<Transaction>('transactionsBox');
     await Hive.openBox<CategoryItem>('categoriesBox');
     await Hive.openBox<DebtItem>('debtsBox');
@@ -65,6 +71,8 @@ void main() {
     await Hive.openBox<RecurringItem>('recurringBox');
     await Hive.openBox<GoalItem>('goalsBox');
     await Hive.openBox<TemplateItem>('templatesBox');
+    await Hive.openBox<DebtPayment>('debtPaymentsBox');
+    await Hive.openBox<DebtPayment>('debtPaymentsBox');
     await Hive.openBox('settingsBox');
     p = _newProvider();
   });
@@ -427,4 +435,233 @@ void main() {
     expect(p.totalBalance, 800);
     expect(p.netWorth, 1000);
   });
+
+  DebtItem debt(
+    String id,
+    double amount, {
+    bool owedToMe = true,
+    String name = 'Aung',
+    DateTime? due,
+  }) => DebtItem(
+    id: id,
+    personName: name,
+    amount: amount,
+    date: DateTime.now(),
+    isOwedToMe: owedToMe,
+    paymentMethod: 'Cash',
+    dueDate: due,
+  );
+
+  test(
+    'debt: partial payments reduce what is open and settle at zero',
+    () async {
+      await p.addDebt(debt('d1', 1000));
+      final d = p.activeDebts.single;
+      expect(p.activeOwedToMe, 1000);
+      expect(await p.addPayment(d, 400), isTrue);
+      expect(p.remainingOf(d), 600);
+      expect(p.activeOwedToMe, 600);
+      expect(d.isSettled, isFalse);
+      expect(p.debtPayments('d1').length, 1);
+      // the repayment is real money coming back into the wallet
+      expect(p.walletBalance('Cash'), -1000 + 400);
+      expect(await p.addPayment(d, 5000), isTrue); // capped at the open 600
+      expect(p.remainingOf(d), 0);
+      expect(d.isSettled, isTrue);
+      expect(d.settledDate, isNotNull);
+      expect(p.activeDebts, isEmpty);
+      expect(p.settledOwedToMe, 1000);
+      expect(p.walletBalance('Cash'), 0);
+      expect(await p.addPayment(d, 1), isFalse); // nothing left to pay
+    },
+  );
+
+  test('debt: deleting a payment re-opens the debt', () async {
+    await p.addDebt(debt('d1', 500));
+    final d = p.activeDebts.single;
+    await p.settleDebt(d);
+    expect(d.isSettled, isTrue);
+    await p.deletePayment(p.debtPayments('d1').single);
+    expect(d.isSettled, isFalse);
+    expect(d.settledDate, isNull);
+    expect(p.remainingOf(d), 500);
+    expect(p.walletBalance('Cash'), -500);
+  });
+
+  test('debt: unsettle and delete remove every ledger entry', () async {
+    await p.addDebt(debt('d1', 500));
+    final d = p.activeDebts.single;
+    await p.addPayment(d, 200);
+    await p.addPayment(d, 300);
+    expect(p.transactions.length, 3);
+    await p.unsettleDebt(d);
+    expect(p.transactions.length, 1);
+    expect(p.debtPayments('d1'), isEmpty);
+    expect(d.isSettled, isFalse);
+    await p.deleteDebt(d);
+    expect(p.transactions, isEmpty);
+    expect(p.activeDebts, isEmpty);
+  });
+
+  test('debt: borrowed money works the other way round', () async {
+    await p.addDebt(debt('b1', 800, owedToMe: false, name: 'Mya'));
+    final d = p.activeDebts.single;
+    expect(p.activeIOwe, 800);
+    expect(p.walletBalance('Cash'), 800); // borrowing is income
+    await p.addPayment(d, 300);
+    expect(p.activeIOwe, 500);
+    expect(p.walletBalance('Cash'), 500);
+    expect(p.displayTitle(p.transactions.first).isNotEmpty, isTrue);
+  });
+
+  test('debt: due date and note survive a restart (adapter fix)', () async {
+    final due = DateTime(2030, 1, 5);
+    await p.addDebt(debt('d1', 100, due: due)..note = 'Dinner');
+    await p.settleDebt(p.activeDebts.single); // sets settledDate
+    await Hive.box<DebtItem>('debtsBox').close();
+    await Hive.openBox<DebtItem>('debtsBox');
+    final again = _newProvider().settledDebts.single;
+    expect(again.dueDate, due);
+    expect(again.note, 'Dinner');
+    expect(again.settledDate, isNotNull); // used to be lost on restart
+  });
+
+  test('debt: editing cannot drop the amount below what was paid', () async {
+    await p.addDebt(debt('d1', 1000));
+    final d = p.activeDebts.single;
+    await p.addPayment(d, 600);
+    await p.updateDebt(d, 'Aung', 100, true, DateTime.now(), 'Cash', null);
+    expect(d.amount, 600);
+    expect(d.isSettled, isTrue);
+  });
+
+  test('debt: people view groups names regardless of case', () async {
+    await p.addDebt(debt('d1', 100, name: 'Aung'));
+    await p.addDebt(debt('d2', 250, name: ' aung '));
+    await p.addDebt(debt('d3', 40, name: 'Mya', owedToMe: false));
+    final people = p.debtsByPerson;
+    expect(people.length, 2);
+    expect(people.first.owedToMe, 350);
+    expect(people.first.debts.length, 2);
+    expect(p.knownPeople.length, 2);
+    expect(await p.settleAllWith(people.first.key), 2);
+    expect(p.debtsByPerson.length, 1);
+    expect(p.activeOwedToMe, 0);
+  });
+
+  test('split bill: my share is an expense, friends become debts', () async {
+    final ok = await p.splitBill(
+      title: 'Dinner',
+      total: 30000,
+      wallet: 'Cash',
+      category: 'Food',
+      date: DateTime.now(),
+      friends: const [SplitShare('Aung', 10000), SplitShare('Mya', 10000)],
+      dueDate: DateTime(2030, 1, 1),
+    );
+    expect(ok, isTrue);
+    expect(p.activeOwedToMe, 20000);
+    expect(p.activeDebts.length, 2);
+    expect(p.activeDebts.first.note, 'Dinner');
+    // all 30,000 left the wallet; 10,000 is my real expense, 20,000 is lent
+    expect(p.walletBalance('Cash'), -30000);
+    final mine = p.transactions.where((t) => t.title == 'Dinner').single;
+    expect(mine.amount, 10000);
+    expect(
+      await p.splitBill(
+        title: 'Too much',
+        total: 100,
+        wallet: 'Cash',
+        category: 'Food',
+        date: DateTime.now(),
+        friends: const [SplitShare('A', 80), SplitShare('B', 80)],
+      ),
+      isFalse,
+    );
+    expect(p.activeDebts.length, 2); // nothing was added
+  });
+
+  test(
+    'debt reminders are scheduled for the due date and cancelled when settled',
+    () async {
+      final calls = <String>[];
+      p.debtReminderScheduler = (id, when, title, body) async =>
+          calls.add('${when == null ? 'cancel' : 'set'}|$body');
+      final due = DateTime.now().add(const Duration(days: 5));
+      await p.addDebt(debt('d1', 1000, due: due));
+      expect(calls.last.startsWith('set|'), isTrue);
+      expect(calls.last.contains('Aung owes you'), isTrue);
+      await p.settleDebt(p.activeDebts.single);
+      expect(calls.last.startsWith('cancel|'), isTrue);
+      // a due date in the past is never scheduled
+      await p.addDebt(debt('d2', 10, due: DateTime(2020, 1, 1)));
+      expect(calls.last.startsWith('cancel|'), isTrue);
+    },
+  );
+
+  test('reminder message and report API', () async {
+    await p.addDebt(debt('d1', 1500));
+    final msg = p.reminderMessage(p.activeDebts.single, '2026-11-20');
+    expect(msg.contains('Aung'), isTrue);
+    expect(msg.contains('1,500'), isTrue);
+    await p.addTransaction(_tx('x', 700, category: 'Food'));
+    final r = p.reportFor(ReportPeriod.month, DateTime.now());
+    expect(r.expense, 700 + 1500); // lending counts as money out
+    expect(
+      p.reportFor(ReportPeriod.week, DateTime.now()).transactionCount,
+      greaterThanOrEqualTo(1),
+    );
+  });
+
+  test('report reminder is saved; permission refusal keeps it off', () async {
+    p.reportReminderScheduler = (mode, title, body) async => mode != 2;
+    expect(await p.setReportReminder(1), isTrue);
+    expect(p.reportReminder, 1);
+    expect(await p.setReportReminder(2), isFalse); // refused
+    expect(p.reportReminder, 1);
+    expect(_newProvider().reportReminder, 1);
+  });
+
+  test('user guide progress is remembered', () async {
+    expect(p.guidePage('debts'), 0);
+    p.setGuidePage('debts', 3);
+    p.markGuideDone('debts');
+    final again = _newProvider();
+    expect(again.guidePage('debts'), 3);
+    expect(again.isGuideDone('debts'), isTrue);
+    expect(again.guideDoneCount, 1);
+    again.resetGuideProgress();
+    expect(again.guideDoneCount, 0);
+  });
+
+  test(
+    'debt: settled by an older version still counts as fully paid',
+    () async {
+      await p.addDebt(debt('old', 700));
+      final d = p.activeDebts.single;
+      d
+        ..isSettled = true
+        ..settledDate = DateTime.now();
+      await d.save();
+      await p.addTransaction(
+        Transaction(
+          id: 'settle_old',
+          title: 'Aung paid me back',
+          amount: 700,
+          date: DateTime.now(),
+          isExpense: false,
+          category: 'Other',
+          paymentMethod: 'Cash',
+        ),
+      );
+      p.loadDebts();
+      expect(p.remainingOf(d), 0);
+      expect(p.paidOf(d), 700);
+      expect(p.settledDebts.length, 1);
+      await p.unsettleDebt(d);
+      expect(d.isSettled, isFalse);
+      expect(p.remainingOf(d), 700);
+      expect(p.transactions.length, 1); // only the original loan is left
+    },
+  );
 }

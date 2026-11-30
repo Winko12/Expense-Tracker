@@ -13,6 +13,7 @@ import '../widgets/stats/insights_card.dart';
 import '../widgets/stats/trend_chart.dart';
 import '../widgets/stats/wallet_trend_card.dart';
 import 'category_transactions_screen.dart';
+import 'reports_screen.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -303,6 +304,32 @@ class _StatsScreenState extends State<StatsScreen> {
                           .fade(delay: 300.ms)
                           .scale(curve: Curves.easeOutBack),
                   ],
+                ),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(CupertinoIcons.doc_chart_fill),
+                    title: Text(provider.t('Reports')),
+                    subtitle: Text(
+                      provider.t('Weekly, monthly and yearly summaries'),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      CupertinoPageRoute(
+                        builder: (context) => const ReportsScreen(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

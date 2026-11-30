@@ -6,7 +6,7 @@ Built with Flutter, Provider and Hive. All data stays on the phone.
 ## Features
 - Income / expense ledger with categories and wallets, search, month and day filters
 - Budget cycle with safe daily limit, savings lock and per-category limits
-- Debts (lent / borrowed) linked to the ledger
+- Debts (lent / borrowed) linked to the ledger: partial repayments with history, due dates with reminders, a by-person view, "Settle all", polite reminder messages, and splitting a bill between friends
 - Transfers between wallets (not counted as income or expense)
 - Recurring transactions (weekly / monthly)
 - Savings goals with progress and a monthly target
@@ -19,6 +19,8 @@ Built with Flutter, Provider and Hive. All data stays on the phone.
 - Category limit alerts at 80% and 100% (local notification)
 - First-run tour, long-press app icon shortcuts (Add expense / Add income)
 - Statistics with a 6-month income vs expense trend and a per-wallet balance chart
+- Weekly / monthly / yearly reports (totals, change vs the previous period, charts, categories, biggest expenses, wallets), shared as text (Burmese) or PDF, with an optional "report is ready" reminder
+- In-app user guide: 15 chapters, page by page, bilingual, with search, progress, "Try it now" buttons and ? help buttons on the main screens
 - Daily reminder notification, optional app lock (biometrics / device PIN)
 - Encrypted local database (AES-256, key kept in the Android Keystore / iOS Keychain)
 - Backup & restore (JSON), CSV export and CSV import, PDF budget report
@@ -72,3 +74,11 @@ until the next change.
 
 Switch to Drift only if you expect hundreds of thousands of rows or need
 server-side style queries.
+
+## User guide
+The manual lives in `lib/guide/guide_content.dart` (pure data, every text in
+English and Burmese) and is shown by `GuideScreen` / `GuideChapterScreen`.
+To add a chapter, append a `GuideChapter`; to link a screen to it, put a
+`HelpButton(chapter: 'id')` in its app bar. `test/guide_test.dart` checks that
+every text exists in both languages, that button names match the app's own
+translations, and that every `HelpButton` points at a real chapter.

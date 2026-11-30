@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:expense_tracker/models/category_item.dart';
 import 'package:expense_tracker/models/debt_item.dart';
+import 'package:expense_tracker/models/debt_payment.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
 import 'package:expense_tracker/models/template_item.dart';
@@ -33,6 +34,9 @@ void main() {
     if (!Hive.isAdapterRegistered(5)) Hive.registerAdapter(GoalItemAdapter());
     if (!Hive.isAdapterRegistered(6))
       Hive.registerAdapter(TemplateItemAdapter());
+    if (!Hive.isAdapterRegistered(7)) {
+      Hive.registerAdapter(DebtPaymentAdapter());
+    }
     final box = await Hive.openBox<Transaction>('transactionsBox');
     await Hive.openBox<CategoryItem>('categoriesBox');
     await Hive.openBox<DebtItem>('debtsBox');
@@ -40,6 +44,8 @@ void main() {
     await Hive.openBox<RecurringItem>('recurringBox');
     await Hive.openBox<GoalItem>('goalsBox');
     await Hive.openBox<TemplateItem>('templatesBox');
+    await Hive.openBox<DebtPayment>('debtPaymentsBox');
+    await Hive.openBox<DebtPayment>('debtPaymentsBox');
     await Hive.openBox('settingsBox');
 
     final rnd = Random(7);

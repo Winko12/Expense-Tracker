@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../logic/money.dart';
 import '../../models/debt_item.dart';
 import '../../providers/expense_provider.dart';
+import '../../services/notification_service.dart';
 import 'ios_form_elements.dart';
 
 void showAddDebtBottomSheet(
@@ -16,8 +17,14 @@ void showAddDebtBottomSheet(
     text: existingDebt?.personName ?? '',
   );
   final amountController = TextEditingController(
-    text: existingDebt != null ? existingDebt.amount.toString() : '',
+    text: existingDebt == null
+        ? ''
+        : (existingDebt.amount == existingDebt.amount.roundToDouble()
+              ? existingDebt.amount.toInt().toString()
+              : existingDebt.amount.toString()),
   );
+  final noteController = TextEditingController(text: existingDebt?.note ?? '');
+  DateTime? dueDate = existingDebt?.dueDate;
   bool isOwedToMe = existingDebt?.isOwedToMe ?? true;
 
   DateTime selectedDate = existingDebt?.date ?? DateTime.now();
@@ -97,6 +104,22 @@ void showAddDebtBottomSheet(
                     placeholder: provider.t('Person Name'),
                     icon: CupertinoIcons.person_fill,
                   ),
+                  // people used before: one tap fills the name
+                  if (existingDebt == null && provider.knownPeople.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final n in provider.knownPeople.take(6))
+                            ActionChip(
+                              label: Text(n),
+                              onPressed: () =>
+                                  setModalState(() => nameController.text = n),
+                            ),
+                        ],
+                      ),
+                    ),
                   IOSTextField(
                     controller: amountController,
                     placeholder: provider.t('Amount'),
@@ -120,8 +143,12 @@ void showAddDebtBottomSheet(
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: selectedDate,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime.now(),
+                        firstDate: selectedDate.isBefore(DateTime(2000))
+                            ? selectedDate
+                            : DateTime(2000),
+                        lastDate: DateTime.now().isBefore(selectedDate)
+                            ? selectedDate
+                            : DateTime.now(),
                       );
                       if (picked != null) {
                         setModalState(() => selectedDate = picked);
@@ -156,6 +183,68 @@ void showAddDebtBottomSheet(
                     ),
                   ),
 
+                  // DUE DATE (optional): drives the reminder
+                  GestureDetector(
+                    onTap: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate:
+                            dueDate ?? now.add(const Duration(days: 7)),
+                        firstDate: DateTime(now.year - 1),
+                        lastDate: DateTime(now.year + 5),
+                      );
+                      if (picked != null) {
+                        setModalState(() => dueDate = picked);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF1C1C1E)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            CupertinoIcons.bell,
+                            color: Colors.grey,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              dueDate == null
+                                  ? '${provider.t('Due Date')}: ${provider.t('No due date')}'
+                                  : '${provider.t('Due Date')}: ${DateFormat('MMM dd, yyyy').format(dueDate!)}',
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                          ),
+                          if (dueDate != null)
+                            GestureDetector(
+                              onTap: () => setModalState(() => dueDate = null),
+                              child: const Icon(
+                                CupertinoIcons.clear_circled,
+                                color: Colors.grey,
+                                size: 20,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IOSTextField(
+                    controller: noteController,
+                    placeholder: provider.t('Notes'),
+                    icon: CupertinoIcons.text_alignleft,
+                  ),
+
                   // 2. SETTLED DATE PICKER (Only shows if debt is Settled!)
                   if (existingDebt != null &&
                       existingDebt.isSettled &&
@@ -165,8 +254,11 @@ void showAddDebtBottomSheet(
                         final picked = await showDatePicker(
                           context: context,
                           initialDate: selectedSettledDate!,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now(),
+                          firstDate: DateTime(2000),
+                          lastDate:
+                              DateTime.now().isBefore(selectedSettledDate!)
+                              ? selectedSettledDate!
+                              : DateTime.now(),
                         );
                         if (picked != null) {
                           setModalState(() => selectedSettledDate = picked);
@@ -221,6 +313,9 @@ void showAddDebtBottomSheet(
                             selectedDate,
                             selectedPaymentMethod,
                             selectedSettledDate,
+                            dueDate: dueDate,
+                            clearDueDate: dueDate == null,
+                            note: noteController.text,
                           );
                         } else {
                           // CREATE!
@@ -232,15 +327,21 @@ void showAddDebtBottomSheet(
                               date: selectedDate,
                               isOwedToMe: isOwedToMe,
                               paymentMethod: selectedPaymentMethod,
+                              dueDate: dueDate,
+                              note: noteController.text.trim(),
                             ),
                           );
+                        }
+                        // reminders need the notification permission
+                        if (dueDate != null) {
+                          NotificationService.requestPermission();
                         }
                         Navigator.pop(ctx);
                       }
                     },
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    child: Text(
+                      provider.t('Save'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
 

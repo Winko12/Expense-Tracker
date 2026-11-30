@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import 'guide_screen.dart';
 
 /// First-run tour (3 pages). Skipped for people who already have data.
 class OnboardingScreen extends StatefulWidget {
@@ -115,6 +116,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
               ],
             ),
+            if (last)
+              TextButton.icon(
+                onPressed: () {
+                  provider.completeOnboarding();
+                  // the app is now showing; open the guide on top of it
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    final nav = Navigator.maybeOf(context);
+                    nav?.push(
+                      CupertinoPageRoute(builder: (_) => const GuideScreen()),
+                    );
+                  });
+                },
+                icon: const Icon(CupertinoIcons.book),
+                label: Text(provider.t('Open User Guide')),
+              ),
             Padding(
               padding: const EdgeInsets.all(24),
               child: SizedBox(

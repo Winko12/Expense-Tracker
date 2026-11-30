@@ -4,16 +4,21 @@ import 'package:hive/hive.dart';
 import '../l10n/app_strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/budget_math.dart';
+import '../logic/debt_math.dart';
 import '../logic/goal_math.dart';
 import '../logic/envelope_math.dart';
 import '../logic/insights.dart';
 import '../logic/money.dart';
 import '../logic/money_format.dart';
 import '../logic/recurring_math.dart';
+import '../logic/report_math.dart';
+import '../logic/split_math.dart';
+import '../logic/stable_id.dart';
 import '../logic/title_index.dart';
 import '../logic/tx_filter.dart';
 import '../models/category_item.dart';
 import '../models/debt_item.dart';
+import '../models/debt_payment.dart';
 import '../models/goal_item.dart';
 import '../models/recurring_item.dart';
 import '../models/stats_filter.dart';
@@ -42,6 +47,40 @@ typedef ReminderScheduler = Future<bool> Function(
 /// Shows an immediate notification (budget alerts).
 typedef AlertNotifier = Future<void> Function(String title, String body);
 
+/// Schedules (when != null) or cancels (when == null) the reminder of a debt.
+typedef DebtReminderScheduler = Future<void> Function(
+  int id,
+  DateTime? when,
+  String title,
+  String body,
+);
+
+/// Weekly (1) / monthly (2) "your report is ready" reminder; 0 = off.
+typedef ReportReminderScheduler = Future<bool> Function(
+  int mode,
+  String title,
+  String body,
+);
+
+/// Everything still open with one person.
+class PersonDebtSummary {
+  final String key;
+  final String name;
+  final double owedToMe;
+  final double iOwe;
+  final DateTime? nextDue;
+  final List<DebtItem> debts;
+  const PersonDebtSummary(
+    this.key,
+    this.name,
+    this.owedToMe,
+    this.iOwe,
+    this.nextDue,
+    this.debts,
+  );
+  double get net => roundMoney(owedToMe - iOwe);
+}
+
 class ExpenseProvider extends ChangeNotifier {
   // ==========================================
   // BOXES
@@ -53,12 +92,15 @@ class ExpenseProvider extends ChangeNotifier {
   Box<RecurringItem> get _recurringBox =>
       Hive.box<RecurringItem>('recurringBox');
   Box<GoalItem> get _goalBox => Hive.box<GoalItem>('goalsBox');
+  Box<DebtPayment> get _paymentBox => Hive.box<DebtPayment>('debtPaymentsBox');
   Box<TemplateItem> get _templateBox => Hive.box<TemplateItem>('templatesBox');
   Box get _settings => Hive.box('settingsBox');
 
   /// Set from main.dart (keeps this class free of platform plugins).
   ReminderScheduler? reminderScheduler;
   AlertNotifier? alertNotifier;
+  DebtReminderScheduler? debtReminderScheduler;
+  ReportReminderScheduler? reportReminderScheduler;
 
   /// Applies / removes the screenshot block (set from main.dart).
   Future<void> Function(bool enabled)? screenSecureApplier;
@@ -78,6 +120,7 @@ class ExpenseProvider extends ChangeNotifier {
   bool _privacyMode = false;
   bool _screenSecure = false;
   int _autoLockSeconds = 30;
+  int _reportReminder = 0;
   DateTime? _customTargetDate;
   DateTime? _budgetStartDate;
   int? _budgetDurationDays;
@@ -96,6 +139,7 @@ class ExpenseProvider extends ChangeNotifier {
   bool get privacyMode => _privacyMode;
   bool get screenSecure => _screenSecure;
   int get autoLockSeconds => _autoLockSeconds;
+  int get reportReminder => _reportReminder;
 
   /// Use this instead of NumberFormat so privacy mode hides every amount.
   MoneyFormat get moneyFormat =>
@@ -123,6 +167,7 @@ class ExpenseProvider extends ChangeNotifier {
     _privacyMode = box.get('privacyMode', defaultValue: false) as bool;
     _screenSecure = box.get('screenSecure', defaultValue: false) as bool;
     _autoLockSeconds = box.get('autoLockSeconds', defaultValue: 30) as int;
+    _reportReminder = box.get('reportReminder', defaultValue: 0) as int;
     // People who already have data never see the first-run tour.
     final onboarding = box.get('onboardingDone');
     _onboardingDone = onboarding is bool ? onboarding : _txBox.isNotEmpty;
@@ -1087,6 +1132,7 @@ class ExpenseProvider extends ChangeNotifier {
     await _debtBox.clear();
     await _recurringBox.clear();
     await _goalBox.clear();
+    await _paymentBox.clear();
     loadTransactions();
     loadDebts();
     loadRecurring();
@@ -1453,6 +1499,101 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   // ==========================================
+  // REPORTS
+  // ==========================================
+  /// Weekly / monthly / yearly report for the period that contains [anchor].
+  PeriodReport reportFor(ReportPeriod period, DateTime anchor) {
+    final key = 'report:${period.index}:${BudgetMath.dayKey(anchor)}';
+    return _memo<PeriodReport>(key, () {
+      final prevStart = ReportMath.periodStart(
+        period,
+        ReportMath.shift(period, anchor, -1),
+      );
+      final (lo, hi) = _dayWindow(
+        BudgetMath.dayKey(prevStart),
+        BudgetMath.dayKey(ReportMath.periodEnd(period, anchor)),
+      );
+      return ReportMath.build(
+        transactions: _transactions.sublist(lo, hi),
+        period: period,
+        anchor: anchor,
+        now: DateTime.now(),
+      );
+    });
+  }
+
+  /// 0 = off, 1 = weekly (Monday), 2 = monthly (1st). Returns false when
+  /// the notification permission was refused.
+  Future<bool> setReportReminder(int mode) async {
+    final scheduler = reportReminderScheduler;
+    if (scheduler != null) {
+      final ok = await scheduler(
+        mode,
+        t('Your report is ready'),
+        t('Open Expense Tracker to see how your spending went.'),
+      );
+      if (!ok && mode != 0) return false;
+    }
+    _reportReminder = mode;
+    await _settings.put('reportReminder', mode);
+    notifyListeners();
+    return true;
+  }
+
+  /// Re-applies the saved report reminder (call at start-up).
+  Future<void> syncReportReminder() async {
+    final scheduler = reportReminderScheduler;
+    if (scheduler == null) return;
+    await scheduler(
+      _reportReminder,
+      t('Your report is ready'),
+      t('Open Expense Tracker to see how your spending went.'),
+    );
+  }
+
+  // ==========================================
+  // USER GUIDE PROGRESS
+  // ==========================================
+  Map<String, int> get _guidePages => _memo<Map<String, int>>('guidePages', () {
+    final raw = _settings.get('guidePages');
+    if (raw is! Map) return <String, int>{};
+    return {
+      for (final e in raw.entries)
+        if (e.value is int) e.key.toString(): e.value as int,
+    };
+  });
+
+  Set<String> get _guideDone => _memo<Set<String>>('guideDone', () {
+    final raw = _settings.get('guideDone');
+    if (raw is! List) return <String>{};
+    return {for (final e in raw) e.toString()};
+  });
+
+  int guidePage(String chapterId) => _guidePages[chapterId] ?? 0;
+
+  bool isGuideDone(String chapterId) => _guideDone.contains(chapterId);
+
+  int get guideDoneCount => _guideDone.length;
+
+  void setGuidePage(String chapterId, int page) {
+    final map = Map<String, int>.of(_guidePages)..[chapterId] = page;
+    _settings.put('guidePages', map);
+    notifyListeners();
+  }
+
+  void markGuideDone(String chapterId) {
+    final set = Set<String>.of(_guideDone)..add(chapterId);
+    _settings.put('guideDone', set.toList());
+    notifyListeners();
+  }
+
+  void resetGuideProgress() {
+    _settings.delete('guidePages');
+    _settings.delete('guideDone');
+    notifyListeners();
+  }
+
+  // ==========================================
   // ENVELOPE BUDGETS (limit + unused money carried over)
   // ==========================================
   Set<String> get _rolloverSet => _memo<Set<String>>('rollover', () {
@@ -1664,25 +1805,127 @@ class ExpenseProvider extends ChangeNotifier {
   // DEBTS (linked to the ledger)
   // ==========================================
   List<DebtItem> _debts = [];
+  List<DebtPayment> _payments = [];
+
   List<DebtItem> get activeDebts => _debts.where((d) => !d.isSettled).toList();
   List<DebtItem> get settledDebts => _debts.where((d) => d.isSettled).toList();
 
-  double _debtSum(Iterable<DebtItem> debts, bool owedToMe) => sumMoney(
-    debts.where((d) => d.isOwedToMe == owedToMe).map((d) => d.amount),
+  /// Repayments of one debt, oldest first.
+  List<DebtPayment> debtPayments(String debtId) => [
+    for (final p in _payments)
+      if (p.debtId == debtId) p,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+
+  /// Call after changing [_payments] without a notifyListeners() in between.
+  void _invalidateDebtMemo() {
+    _memoCache.remove('paid');
+    _memoCache.remove('people');
+    _memoCache.remove('legacy');
+  }
+
+  Map<String, double> get _paidByDebt => _memo<Map<String, double>>('paid', () {
+    final map = <String, double>{};
+    for (final p in _payments) {
+      map[p.debtId] = (map[p.debtId] ?? 0) + p.amount;
+    }
+    return map;
+  });
+
+  /// Money already paid back. Debts settled before partial payments existed
+  /// count as fully paid.
+  double paidOf(DebtItem d) {
+    final paid = _paidByDebt[d.id];
+    if (paid != null) return roundMoney(paid);
+    // Settled in one step by an older version: a `settle_<id>` entry exists.
+    if (d.isSettled && _legacySettled.contains(d.id)) return d.amount;
+    return 0.0;
+  }
+
+  Set<String> get _legacySettled => _memo<Set<String>>('legacy', () {
+    final ids = <String>{};
+    for (final tx in _transactions) {
+      if (tx.id.startsWith('settle_')) ids.add(tx.id.substring(7));
+    }
+    return ids;
+  });
+
+  double remainingOf(DebtItem d) => DebtMath.remaining(d.amount, paidOf(d));
+
+  double _debtSum(
+    Iterable<DebtItem> debts,
+    bool owedToMe, {
+    required bool openAmount,
+  }) => sumMoney(
+    debts
+        .where((d) => d.isOwedToMe == owedToMe)
+        .map((d) => openAmount ? remainingOf(d) : d.amount),
   );
 
-  double get activeOwedToMe => _debtSum(activeDebts, true);
-  double get activeIOwe => _debtSum(activeDebts, false);
+  // Active totals are what is still open (after partial payments).
+  double get activeOwedToMe => _debtSum(activeDebts, true, openAmount: true);
+  double get activeIOwe => _debtSum(activeDebts, false, openAmount: true);
   double get activeNetDebt => roundMoney(activeOwedToMe - activeIOwe);
 
-  double get settledOwedToMe => _debtSum(settledDebts, true);
-  double get settledIOwe => _debtSum(settledDebts, false);
+  double get settledOwedToMe => _debtSum(settledDebts, true, openAmount: false);
+  double get settledIOwe => _debtSum(settledDebts, false, openAmount: false);
   double get settledNetDebt => roundMoney(settledOwedToMe - settledIOwe);
 
   void loadDebts() {
     _debts = _debtBox.values.toList();
     _debts.sort((a, b) => b.date.compareTo(a.date));
+    _payments = _paymentBox.values.toList();
     notifyListeners();
+  }
+
+  /// Open debts grouped by person (largest first).
+  List<PersonDebtSummary> get debtsByPerson =>
+      _memo<List<PersonDebtSummary>>('people', () {
+        final groups = <String, List<DebtItem>>{};
+        for (final d in _debts) {
+          if (d.isSettled) continue;
+          groups.putIfAbsent(DebtMath.personKey(d.personName), () => []).add(d);
+        }
+        final result = <PersonDebtSummary>[];
+        groups.forEach((key, list) {
+          var owed = 0.0;
+          var iOwe = 0.0;
+          DateTime? nextDue;
+          for (final d in list) {
+            if (d.isOwedToMe) {
+              owed += remainingOf(d);
+            } else {
+              iOwe += remainingOf(d);
+            }
+            final due = d.dueDate;
+            if (due != null && (nextDue == null || due.isBefore(nextDue))) {
+              nextDue = due;
+            }
+          }
+          result.add(
+            PersonDebtSummary(
+              key,
+              list.first.personName,
+              roundMoney(owed),
+              roundMoney(iOwe),
+              nextDue,
+              list,
+            ),
+          );
+        });
+        result.sort(
+          (a, b) => (b.owedToMe + b.iOwe).compareTo(a.owedToMe + a.iOwe),
+        );
+        return result;
+      });
+
+  /// Names used before, most recent first (for suggestions).
+  List<String> get knownPeople {
+    final seen = <String>{};
+    final names = <String>[];
+    for (final d in _debts) {
+      if (seen.add(DebtMath.personKey(d.personName))) names.add(d.personName);
+    }
+    return names;
   }
 
   // Titles are stored in English; displayTitle() translates them.
@@ -1708,6 +1951,7 @@ class ExpenseProvider extends ChangeNotifier {
       ),
     );
     loadDebts();
+    await _syncDebtReminder(debt);
   }
 
   Future<void> updateDebt(
@@ -1717,13 +1961,24 @@ class ExpenseProvider extends ChangeNotifier {
     bool newIsOwedToMe,
     DateTime newDate,
     String newPaymentMethod,
-    DateTime? newSettledDate,
-  ) async {
+    DateTime? newSettledDate, {
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    String? note,
+  }) async {
+    final paid = paidOf(debt);
     debt.personName = newName;
-    debt.amount = roundMoney(newAmount);
+    // The amount can never drop below what was already paid back.
+    debt.amount = roundMoney(newAmount < paid ? paid : newAmount);
     debt.isOwedToMe = newIsOwedToMe;
     debt.date = newDate;
     debt.paymentMethod = newPaymentMethod;
+    if (clearDueDate) {
+      debt.dueDate = null;
+    } else if (dueDate != null) {
+      debt.dueDate = dueDate;
+    }
+    if (note != null) debt.note = note.trim();
     if (newSettledDate != null) debt.settledDate = newSettledDate;
     await debt.save();
 
@@ -1737,6 +1992,7 @@ class ExpenseProvider extends ChangeNotifier {
       await linked.save();
     }
 
+    // Debts settled in one go before partial payments existed.
     final settled = _txById('settle_${debt.id}');
     if (settled != null) {
       settled.title = _settleTitle(debt);
@@ -1747,43 +2003,251 @@ class ExpenseProvider extends ChangeNotifier {
       await settled.save();
     }
 
+    for (final payment in debtPayments(debt.id)) {
+      final tx = _txById('dpay_${payment.id}');
+      if (tx != null) {
+        tx.title = _settleTitle(debt);
+        tx.isExpense = !debt.isOwedToMe;
+        await tx.save();
+      }
+    }
+
+    await _refreshSettled(debt);
+    loadDebts();
+    loadTransactions();
+    await _syncDebtReminder(debt);
+  }
+
+  /// Keeps `isSettled` / `settledDate` in line with the payments.
+  Future<void> _refreshSettled(DebtItem d) async {
+    final settled = remainingOf(d) <= 0;
+    if (settled && !d.isSettled) {
+      d.isSettled = true;
+      final mine = debtPayments(d.id);
+      d.settledDate = mine.isEmpty ? DateTime.now() : mine.last.date;
+    } else if (!settled && d.isSettled) {
+      d.isSettled = false;
+      d.settledDate = null;
+    }
+    await d.save();
+  }
+
+  /// Records a (partial) repayment. The amount is capped at what is still
+  /// open. Returns false when there is nothing to pay.
+  Future<bool> addPayment(
+    DebtItem debt,
+    double amount, {
+    DateTime? date,
+    String? wallet,
+  }) async {
+    final left = remainingOf(debt);
+    var value = roundMoney(amount);
+    if (value <= 0 || left <= 0) return false;
+    if (value > left) value = left;
+    final when = date ?? DateTime.now();
+    final payment = DebtPayment(
+      id: newId(),
+      debtId: debt.id,
+      amount: value,
+      date: when,
+      paymentMethod: wallet ?? debt.paymentMethod,
+    );
+    await _paymentBox.add(payment);
+    _payments.add(payment);
+    _invalidateDebtMemo();
+    await addTransaction(
+      Transaction(
+        id: 'dpay_${payment.id}',
+        title: _settleTitle(debt),
+        amount: value,
+        date: when,
+        isExpense: !debt.isOwedToMe, // the opposite of the original
+        category: 'Other',
+        paymentMethod: payment.paymentMethod,
+      ),
+    );
+    await _refreshSettled(debt);
+    loadDebts();
+    await _syncDebtReminder(debt);
+    return true;
+  }
+
+  /// Pays everything that is still open.
+  Future<void> settleDebt(DebtItem debt) async {
+    final left = remainingOf(debt);
+    if (left > 0) {
+      await addPayment(debt, left);
+    } else {
+      debt.isSettled = true;
+      debt.settledDate ??= DateTime.now();
+      await debt.save();
+      loadDebts();
+      await _syncDebtReminder(debt);
+    }
+  }
+
+  Future<void> deletePayment(DebtPayment payment) async {
+    DebtItem? debt;
+    for (final d in _debts) {
+      if (d.id == payment.debtId) debt = d;
+    }
+    await _deleteTxById('dpay_${payment.id}');
+    _payments.removeWhere((p) => p.id == payment.id);
+    _invalidateDebtMemo();
+    await payment.delete();
+    if (debt != null) {
+      await _refreshSettled(debt);
+      await _syncDebtReminder(debt);
+    }
     loadDebts();
     loadTransactions();
   }
 
-  Future<void> settleDebt(DebtItem debt) async {
-    debt.isSettled = true;
-    debt.settledDate = DateTime.now();
-    await debt.save();
-    await addTransaction(
-      Transaction(
-        id: 'settle_${debt.id}',
-        title: _settleTitle(debt),
-        amount: debt.amount,
-        date: debt.settledDate!,
-        isExpense: !debt.isOwedToMe, // opposite of the original
-        category: 'Other',
-        paymentMethod: debt.paymentMethod,
-      ),
-    );
-    loadDebts();
+  Future<void> _removeAllPayments(DebtItem debt) async {
+    for (final payment in debtPayments(debt.id)) {
+      await _deleteTxById('dpay_${payment.id}');
+      await payment.delete();
+    }
+    _payments.removeWhere((p) => p.debtId == debt.id);
+    _invalidateDebtMemo();
+    await _deleteTxById('settle_${debt.id}'); // legacy one-step settle
   }
 
   Future<void> unsettleDebt(DebtItem debt) async {
+    await _removeAllPayments(debt);
     debt.isSettled = false;
     debt.settledDate = null;
     await debt.save();
-    await _deleteTxById('settle_${debt.id}');
     loadDebts();
     loadTransactions();
+    await _syncDebtReminder(debt);
   }
 
   Future<void> deleteDebt(DebtItem debt) async {
     final debtId = debt.id;
+    await _removeAllPayments(debt);
+    final reminderId = notificationIdFor('debt:$debtId');
     await debt.delete();
     await _deleteTxById('debt_$debtId');
-    await _deleteTxById('settle_$debtId');
     loadDebts();
     loadTransactions();
+    await debtReminderScheduler?.call(reminderId, null, '', '');
+  }
+
+  /// Pays every open debt with one person (oldest first). Returns how many.
+  Future<int> settleAllWith(String personKey) async {
+    final open =
+        activeDebts
+            .where((d) => DebtMath.personKey(d.personName) == personKey)
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+    var count = 0;
+    for (final d in open) {
+      if (await addPayment(d, remainingOf(d))) count++;
+    }
+    return count;
+  }
+
+  // ----- Split a bill with friends -----
+  /// I paid [total] from [wallet]. My own share becomes an expense; each
+  /// friend's share becomes a debt they owe me. Returns false when the
+  /// shares do not fit into the total.
+  Future<bool> splitBill({
+    required String title,
+    required double total,
+    required String wallet,
+    required String category,
+    required DateTime date,
+    required List<SplitShare> friends,
+    DateTime? dueDate,
+  }) async {
+    final bill = roundMoney(total);
+    final shares = [
+      for (final f in friends)
+        if (f.name.trim().isNotEmpty && f.amount > 0) f,
+    ];
+    final mine = SplitMath.myShare(bill, shares.map((f) => f.amount));
+    if (bill <= 0 || title.trim().isEmpty || shares.isEmpty || mine < 0) {
+      return false;
+    }
+    if (mine > 0) {
+      await addTransaction(
+        Transaction(
+          id: newId(),
+          title: title.trim(),
+          amount: mine,
+          date: date,
+          isExpense: true,
+          category: category,
+          paymentMethod: wallet,
+        ),
+      );
+    }
+    for (final f in shares) {
+      await addDebt(
+        DebtItem(
+          id: newId(),
+          personName: f.name.trim(),
+          amount: f.amount,
+          date: date,
+          isOwedToMe: true,
+          paymentMethod: wallet,
+          dueDate: dueDate,
+          note: title.trim(),
+        ),
+      );
+    }
+    return true;
+  }
+
+  /// A polite message to send to someone who owes me money.
+  String reminderMessage(DebtItem debt, String dateText) => tf(
+    'Hi {name}, a friendly reminder about {amount} that I lent you on {date}. Could you send it when you can? Thank you!',
+    {
+      'name': debt.personName,
+      'amount': MoneyFormat(_currencySymbol).format(remainingOf(debt)),
+      'date': dateText,
+    },
+  );
+
+  /// Same message, for everything one person owes me in total.
+  String personReminderMessage(PersonDebtSummary person, String dateText) => tf(
+    'Hi {name}, a friendly reminder about {amount} that I lent you on {date}. Could you send it when you can? Thank you!',
+    {
+      'name': person.name,
+      'amount': MoneyFormat(_currencySymbol).format(person.owedToMe),
+      'date': dateText,
+    },
+  );
+
+  // ----- Due-date reminders -----
+  Future<void> _syncDebtReminder(DebtItem d) async {
+    final scheduler = debtReminderScheduler;
+    if (scheduler == null) return;
+    final id = notificationIdFor('debt:${d.id}');
+    DateTime? when;
+    final due = d.dueDate;
+    if (!d.isSettled && due != null) {
+      final at = DateTime(due.year, due.month, due.day, 9);
+      if (at.isAfter(DateTime.now())) when = at;
+    }
+    final amount = moneyFormat.format(remainingOf(d));
+    final body = d.isOwedToMe
+        ? tf('{name} owes you {amount}', {
+            'name': d.personName,
+            'amount': amount,
+          })
+        : tf('You owe {name} {amount}', {
+            'name': d.personName,
+            'amount': amount,
+          });
+    await scheduler(id, when, t('Debt due'), body);
+  }
+
+  /// Re-applies every reminder (call at start-up). Settled debts are cancelled.
+  Future<void> syncAllDebtReminders() async {
+    for (final d in List<DebtItem>.of(_debts)) {
+      await _syncDebtReminder(d);
+    }
   }
 }

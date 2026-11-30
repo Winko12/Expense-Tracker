@@ -191,8 +191,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
           children: [
             // Swipeable Pages
             SizedBox(
-              height:
-                  140, // Perfect height to hold the text without taking too much screen space
+              height: 140, // Perfect height to hold the text without taking too much screen space
               child: PageView(
                 controller: _pageController,
                 onPageChanged: (index) => setState(() => _currentPage = index),
@@ -213,7 +212,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
                     decoration: BoxDecoration(
                       color: _currentPage == index
                           ? Theme.of(context).colorScheme.primary
-                          : Colors.grey.withValues(alpha: 0.3),
+                          : Colors.grey.withOpacity(0.3),
                       borderRadius: BorderRadius.circular(10),
                     ),
                   );
@@ -229,7 +228,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
+        color: color.withOpacity(0.15),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(

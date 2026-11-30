@@ -93,7 +93,7 @@ class HomeSliverAppBar extends StatelessWidget {
                   ),
                   onPressed: () => provider.changeMonth(-1),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 12),
                 GestureDetector(
                   onTap: () async {
                     if (provider.selectedDay != null) {
@@ -114,7 +114,7 @@ class HomeSliverAppBar extends StatelessWidget {
                         dateText,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                          fontSize: 18,
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
@@ -129,7 +129,7 @@ class HomeSliverAppBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
