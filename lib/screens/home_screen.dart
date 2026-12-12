@@ -10,6 +10,7 @@ import '../widgets/help_button.dart';
 import '../widgets/home/dashboard_cards.dart';
 import '../widgets/stats/insights_card.dart';
 import 'add_transaction_screen.dart';
+import 'main_screen.dart';
 import 'transactions_screen.dart';
 
 /// Home = a dashboard that answers "how am I doing?" at a glance:
@@ -36,7 +37,7 @@ class HomeScreen extends StatelessWidget {
           slivers: [
             SliverSafeArea(
               sliver: SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // ---- header ----
@@ -78,6 +79,11 @@ class HomeScreen extends StatelessWidget {
                           tooltip: provider.t('Search...'),
                           icon: const Icon(CupertinoIcons.search),
                           onPressed: () => _openHistory(context),
+                        ),
+                        IconButton(
+                          tooltip: provider.t('Settings'),
+                          icon: const Icon(CupertinoIcons.gear),
+                          onPressed: () => MainScreen.tab.value = 4,
                         ),
                         const HelpButton(chapter: 'welcome'),
                       ],

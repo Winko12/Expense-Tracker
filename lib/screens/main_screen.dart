@@ -13,6 +13,7 @@ import 'home_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 import '../widgets/help_button.dart';
+import '../widgets/main_bottom_bar.dart';
 
 class MainScreen extends StatefulWidget {
   /// Lets other screens (the guide's "Try it" buttons) switch the tab.
@@ -42,6 +43,26 @@ class _MainScreenState extends State<MainScreen> {
   void _onTabRequested() {
     if (MainScreen.tab.value != _currentIndex) {
       setState(() => _currentIndex = MainScreen.tab.value);
+    }
+  }
+
+  void _goTo(int index) {
+    setState(() => _currentIndex = index);
+    MainScreen.tab.value = index; // keep the notifier in sync
+  }
+
+  /// The middle (+) button: a debt on the Debts tab, otherwise a transaction.
+  void _onAdd(ExpenseProvider provider) {
+    if (_currentIndex == 2) {
+      showAddDebtBottomSheet(context, provider);
+    } else {
+      Navigator.push(
+        context,
+        CupertinoPageRoute(
+          fullscreenDialog: true,
+          builder: (context) => const AddTransactionScreen(),
+        ),
+      );
     }
   }
 
@@ -83,6 +104,13 @@ class _MainScreenState extends State<MainScreen> {
         appBar: (_currentIndex == 0 || _currentIndex == 1 || _currentIndex == 2)
             ? null
             : AppBar(
+                // Settings has no bottom button: give it a way back.
+                leading: _currentIndex == 4
+                    ? IconButton(
+                        icon: const Icon(CupertinoIcons.back),
+                        onPressed: () => _goTo(0),
+                      )
+                    : null,
                 title: Text(
                   appBarTitle,
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -117,75 +145,15 @@ class _MainScreenState extends State<MainScreen> {
           child: _screens[_currentIndex],
         ),
 
-        floatingActionButton:
-            (_currentIndex == 0 || _currentIndex == 1 || _currentIndex == 2)
-            ? FloatingActionButton(
-                onPressed: () {
-                  if (_currentIndex == 2) {
-                    // If on Debts tab, open the Debt popup!
-                    showAddDebtBottomSheet(context, provider);
-                  } else {
-                    // Otherwise, open the normal Add Transaction screen!
-                    Navigator.push(
-                      context,
-                      CupertinoPageRoute(
-                        fullscreenDialog: true,
-                        builder: (context) => const AddTransactionScreen(),
-                      ),
-                    );
-                  }
-                },
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                child: const Icon(CupertinoIcons.add),
-              )
-            : null,
-
-        //     onPressed: () => Navigator.push(
-        //       context,
-        //       CupertinoPageRoute(
-        //         fullscreenDialog: true,
-        //         builder: (context) => const AddTransactionScreen(),
-        //       ),
-        //     ),
-        //     backgroundColor: Theme.of(context).colorScheme.primary,
-        //     foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        //     child: const Icon(CupertinoIcons.add),
-        //   )
-        // : null,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (int index) {
-            setState(() => _currentIndex = index);
-            MainScreen.tab.value = index; // keep the notifier in sync
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.home),
-              selectedIcon: const Icon(CupertinoIcons.house_fill),
-              label: provider.t('Home'),
-            ),
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.chart_pie),
-              selectedIcon: const Icon(CupertinoIcons.chart_pie_fill),
-              label: provider.t('Stats'),
-            ),
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.person_2),
-              selectedIcon: const Icon(CupertinoIcons.person_2_fill),
-              label: provider.t('Debts'),
-            ),
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.creditcard),
-              selectedIcon: const Icon(CupertinoIcons.creditcard_fill),
-              label: provider.t('Budget'),
-            ),
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.gear_alt),
-              selectedIcon: const Icon(CupertinoIcons.gear_alt_fill),
-              label: provider.t('Settings'),
-            ),
-          ],
+        bottomNavigationBar: MainBottomBar(
+          currentScreen: _currentIndex,
+          onSelect: _goTo,
+          onAdd: () => _onAdd(provider),
+          addLabel: provider.t('Add Transaction'),
+          homeLabel: provider.t('Home'),
+          statsLabel: provider.t('Stats'),
+          debtsLabel: provider.t('Debts'),
+          budgetLabel: provider.t('Budget'),
         ),
       ),
     );

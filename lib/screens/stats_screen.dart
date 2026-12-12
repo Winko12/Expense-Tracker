@@ -498,7 +498,7 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         );
       },

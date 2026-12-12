@@ -54,7 +54,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         top: MediaQuery.of(context).padding.top + 20,
         left: 16,
         right: 16,
-        bottom: 110,
+        bottom: 32,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

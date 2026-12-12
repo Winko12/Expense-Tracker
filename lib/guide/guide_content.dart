@@ -50,8 +50,8 @@ const List<GuideChapter> guideChapters = [
             'ဘတ်ဂျက်: တစ်ရက်ကို လုံခြုံစွာ ဘယ်လောက်သုံးနိုင်လဲ။',
           ),
           Bi(
-            'Settings: wallets, categories, backup, security and more.',
-            'ဆက်တင်များ: ပိုက်ဆံအိတ်၊ အမျိုးအစား၊ backup၊ လုံခြုံရေးနဲ့ အခြား။',
+            'Settings (the gear on Home): wallets, categories, backup, security and more.',
+            'ဆက်တင်များ (ပင်မစာမျက်နှာပေါ်က gear icon): ပိုက်ဆံအိတ်၊ အမျိုးအစား၊ backup၊ လုံခြုံရေးနဲ့ အခြား။',
           ),
         ],
         tryIt: TryTarget.tabHome,
@@ -60,8 +60,8 @@ const List<GuideChapter> guideChapters = [
         icon: 'add',
         title: Bi('The + button', '+ ခလုတ်'),
         body: Bi(
-          'On Home, Stats and Debts there is a round + button. On Home and Stats it adds a transaction; on Debts it adds a debt.',
-          'အိမ်၊ စာရင်းဇယား၊ အကြွေးစာရင်း စာမျက်နှာတွေမှာ အဝိုင်း + ခလုတ်ရှိပါတယ်။ အိမ်နဲ့ စာရင်းဇယားမှာ စာရင်းထည့်ပြီး အကြွေးစာရင်းမှာ အကြွေးထည့်ပါတယ်။',
+          'The round + button is in the middle of the bottom bar. It adds a transaction; when the Debts tab is open it adds a debt.',
+          'အောက်ခြေ bar အလယ်မှာ အဝိုင်း + ခလုတ်ရှိပါတယ်။ စာရင်းထည့်ပါတယ်၊ အကြွေးစာရင်း tab ဖွင့်ထားရင်တော့ အကြွေးထည့်ပါတယ်။',
         ),
         tip: Bi(
           'Press and hold the app icon on your home screen to jump straight to "Add expense" or "Add income".',
