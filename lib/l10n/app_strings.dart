@@ -15,6 +15,16 @@ class AppStrings {
 
   static const Map<String, String> _my = {
     'Dashboard': 'ပင်မစာမျက်နှာ',
+    'You can spend today': 'ယနေ့ သုံးနိုင်သည့် ပမာဏ',
+    '{percent}% of this month\'s money used':
+        'ဒီလငွေရဲ့ {percent}% သုံးပြီးပါပြီ',
+    'See All': 'အားလုံးကြည့်ရန်',
+    'Recent Transactions': 'လတ်တလော စာရင်းများ',
+    'Add your first transaction': 'သင့်ပထမဆုံး စာရင်းကို ထည့်လိုက်ပါ',
+    'Goals': 'ရည်မှန်းချက်များ',
+    'Set a limit for each category to see warnings': 'အမျိုးအစားတစ်ခုချင်းစီအတွက် ကန့်သတ်ငွေ သတ်မှတ်ပြီး သတိပေးချက်များ ရယူပါ',
+    'Save for something you want. Add a goal':
+        'လိုချင်တာအတွက် စုဆောင်းပါ။ ရည်မှန်းချက်တစ်ခု ထည့်ပါ',
     'Statistics': 'စာရင်းဇယား',
     'Total Balance': 'လက်ကျန်ငွေ',
     'Daily Avg': 'နေ့စဉ်ပျမ်းမျှ',

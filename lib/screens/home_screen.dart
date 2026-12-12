@@ -1,107 +1,152 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
-import '../widgets/common/transaction_tile.dart'; // Make sure this path is correct!
-import '../widgets/home/home_balance_header.dart'; // NEW
-import '../widgets/home/home_sliver_app_bar.dart'; // NEW
+import '../widgets/common/transaction_tile.dart';
+import '../widgets/help_button.dart';
+import '../widgets/home/dashboard_cards.dart';
+import '../widgets/stats/insights_card.dart';
+import 'add_transaction_screen.dart';
+import 'transactions_screen.dart';
 
-class HomeScreen extends StatefulWidget {
+/// Home = a dashboard that answers "how am I doing?" at a glance:
+/// what I can spend today, this month, wallets, budgets, goals, debts and
+/// the latest transactions. The full history lives on [TransactionsScreen].
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  final ScrollController _scrollController = ScrollController();
-  bool _isSearching = false;
-  final FocusNode _searchFocusNode = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(() {
-      if (_scrollController.position.pixels >=
-          _scrollController.position.maxScrollExtent - 50) {
-        final provider = Provider.of<ExpenseProvider>(context, listen: false);
-        if (provider.hasMore) provider.loadMore();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    _searchFocusNode.dispose();
-    super.dispose();
-  }
-
-  void _toggleSearch(ExpenseProvider provider) {
-    setState(() {
-      _isSearching = !_isSearching;
-      if (!_isSearching) {
-        provider.search('');
-      } else {
-        Future.delayed(
-          const Duration(milliseconds: 100),
-          () => _searchFocusNode.requestFocus(),
-        );
-      }
-    });
+  void _openHistory(BuildContext context) {
+    Navigator.push(
+      context,
+      CupertinoPageRoute<void>(builder: (_) => const TransactionsScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<ExpenseProvider>(
       builder: (context, provider, child) {
+        final recent = provider.transactions.take(5).toList();
+        final dateText = DateFormat('EEEE, d MMMM').format(DateTime.now());
+
         return CustomScrollView(
-          controller: _scrollController,
           slivers: [
-            // 1. EXTRACTED APP BAR
-            HomeSliverAppBar(
-              provider: provider,
-              isSearching: _isSearching,
-              searchFocusNode: _searchFocusNode,
-              onToggleSearch: () => _toggleSearch(provider),
-            ),
-
-            // 2. EXTRACTED DYNAMIC HEADER
-            HomeBalanceHeader(),
-
-            // 3. TRANSACTION LIST
-            if (provider.paginatedTransactions.isEmpty)
-              SliverFillRemaining(
-                child: Center(
-                  child: Text(
-                    provider.t('No transactions found.'),
-                    style: const TextStyle(color: Colors.grey),
-                  ),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+            SliverSafeArea(
+              sliver: SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
                 sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      if (index == provider.paginatedTransactions.length)
-                        return const Padding(
-                          padding: EdgeInsets.all(20.0),
-                          child: Center(child: CupertinoActivityIndicator()),
-                        );
-                      return TransactionTile(
-                        tx: provider.paginatedTransactions[index],
-                        provider: provider,
-                      );
-                    },
-                    childCount:
-                        provider.paginatedTransactions.length +
-                        (provider.hasMore ? 1 : 0),
-                  ),
+                  delegate: SliverChildListDelegate([
+                    // ---- header ----
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                dateText,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                provider.t('Dashboard'),
+                                style: const TextStyle(
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: provider.t('Privacy Mode'),
+                          icon: Icon(
+                            provider.privacyMode
+                                ? CupertinoIcons.eye_slash
+                                : CupertinoIcons.eye,
+                          ),
+                          onPressed: () =>
+                              provider.setPrivacyMode(!provider.privacyMode),
+                        ),
+                        IconButton(
+                          tooltip: provider.t('Search...'),
+                          icon: const Icon(CupertinoIcons.search),
+                          onPressed: () => _openHistory(context),
+                        ),
+                        const HelpButton(chapter: 'welcome'),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // ---- hero ----
+                    SafeToSpendCard(provider: provider)
+                        .animate()
+                        .fade()
+                        .slideY(begin: 0.04, end: 0),
+                    const SizedBox(height: 20),
+                    QuickActionsRow(provider: provider),
+
+                    // ---- this month ----
+                    SectionHeader(title: provider.t('This Month')),
+                    MonthSummaryCard(provider: provider),
+
+                    // ---- wallets / budgets / goals / debts ----
+                    WalletsStrip(provider: provider),
+                    BudgetWatchCard(provider: provider),
+                    GoalsCard(provider: provider),
+                    DebtsSnapshotCard(provider: provider),
+
+                    // ---- insights (net worth + plain observations) ----
+                    if (provider.transactions.isNotEmpty) ...[
+                      SectionHeader(title: provider.t('Insights')),
+                      InsightsCard(provider: provider),
+                    ],
+
+                    // ---- recent ----
+                    SectionHeader(
+                      title: provider.t('Recent Transactions'),
+                      actionLabel: recent.isEmpty
+                          ? null
+                          : provider.t('See All'),
+                      onAction: () => _openHistory(context),
+                    ),
+                    if (recent.isEmpty)
+                      DashCard(
+                        onTap: () => Navigator.push(
+                          context,
+                          CupertinoPageRoute<void>(
+                            fullscreenDialog: true,
+                            builder: (_) => const AddTransactionScreen(),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              CupertinoIcons.plus_circle_fill,
+                              size: 36,
+                              color: Colors.grey,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              provider.t('Add your first transaction'),
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      for (final tx in recent)
+                        TransactionTile(tx: tx, provider: provider),
+                  ]),
                 ),
               ),
+            ),
           ],
         );
       },
