@@ -130,19 +130,6 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  Future<void> _pickDateRange(
-    BuildContext context,
-    ExpenseProvider provider,
-  ) async {
-    DateTimeRange? picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: provider.statsDateRange,
-    );
-    if (picked != null) provider.setStatsDateRange(picked);
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -361,7 +348,7 @@ class _StatsScreenState extends State<StatsScreen> {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.03),
+                              color: Colors.black.withValues(alpha: 0.03),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),

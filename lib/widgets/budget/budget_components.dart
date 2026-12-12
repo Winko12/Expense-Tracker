@@ -60,7 +60,7 @@ class DailyAllowanceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: (isSafe ? Colors.green : Colors.red).withOpacity(0.4),
+            color: (isSafe ? Colors.green : Colors.red).withValues(alpha: 0.4),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -72,14 +72,14 @@ class DailyAllowanceCard extends StatelessWidget {
             isSafe
                 ? CupertinoIcons.checkmark_shield_fill
                 : CupertinoIcons.exclamationmark_triangle_fill,
-            color: Colors.white.withOpacity(0.8),
+            color: Colors.white.withValues(alpha: 0.8),
             size: 40,
           ),
           const SizedBox(height: 16),
           Text(
             provider.t(isSafe ? 'You can safely spend' : 'Overspent!'),
             style: TextStyle(
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
               fontSize: 16,
               fontWeight: FontWeight.w600,
             ),
@@ -98,7 +98,7 @@ class DailyAllowanceCard extends StatelessWidget {
           Text(
             provider.t('per day'),
             style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               fontSize: 16,
             ),
           ),
@@ -112,7 +112,7 @@ class DailyAllowanceCard extends StatelessWidget {
                 : provider.t('You have spent more than you had this month'),
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.9),
+              color: Colors.white.withValues(alpha: 0.9),
               fontSize: 14,
             ),
           ),
@@ -143,7 +143,7 @@ class MathRow extends StatelessWidget {
       leading: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: iconColor.withOpacity(0.15),
+          color: iconColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(icon, color: iconColor, size: 20),

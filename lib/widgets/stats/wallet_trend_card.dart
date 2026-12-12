@@ -119,7 +119,7 @@ class _WalletTrendCardState extends State<WalletTrendCard> {
                     dotData: const FlDotData(show: true),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: const Color(0xFF007AFF).withOpacity(0.12),
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.12),
                     ),
                   ),
                 ],

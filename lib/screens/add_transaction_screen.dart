@@ -231,7 +231,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: provider.templates.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
             final t = provider.templates[i];
             return ActionChip(
@@ -343,7 +343,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         height: 160,
                         width: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox(
+                        errorBuilder: (_, _, _) => const SizedBox(
                           height: 80,
                           child: Center(
                             child: Icon(Icons.broken_image_outlined),
@@ -754,6 +754,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                       // If user clicked 'Delete', then we delete and close the screen
                       if (confirm == true) {
+                        if (!context.mounted) return;
                         final messenger = ScaffoldMessenger.of(context);
                         final removed = await provider.deleteTransaction(
                           widget.existingTransaction!,

@@ -179,7 +179,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             child: SizedBox(
               height: 14,
               child: total <= 0
-                  ? Container(color: Colors.grey.withOpacity(0.25))
+                  ? Container(color: Colors.grey.withValues(alpha: 0.25))
                   : Row(
                       children: [
                         segment(saved, Colors.blue),
@@ -268,7 +268,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.15),
+          color: color.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(icon, color: color, size: 22),
