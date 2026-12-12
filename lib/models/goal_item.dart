@@ -1,11 +1,13 @@
 import 'package:hive/hive.dart';
 
+import '../data/stored_object.dart';
+
 part 'goal_item.g.dart';
 
 /// A savings goal (e.g. "New phone"). Progress is tracked by hand with
 /// "add money" / "withdraw"; it does not touch the ledger.
 @HiveType(typeId: 5) // Transaction=0, Category=1, Debt=2, Wallet=3, Recurring=4
-class GoalItem extends HiveObject {
+class GoalItem extends StoredObject {
   @HiveField(0)
   String id;
 

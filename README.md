@@ -1,7 +1,7 @@
 # Expense Tracker
 
 Offline expense, budget and debt tracker for Android / iOS (English + Burmese).
-Built with Flutter, Provider and Hive. All data stays on the phone.
+Built with Flutter, Provider and SQLite (SQLCipher). All data stays on the phone.
 
 ## Features
 - Income / expense ledger with categories and wallets, search, month and day filters
@@ -22,18 +22,19 @@ Built with Flutter, Provider and Hive. All data stays on the phone.
 - Weekly / monthly / yearly reports (totals, change vs the previous period, charts, categories, biggest expenses, wallets), shared as text (Burmese) or PDF, with an optional "report is ready" reminder
 - In-app user guide: 15 chapters, page by page, bilingual, with search, progress, "Try it now" buttons and ? help buttons on the main screens
 - Daily reminder notification, optional app lock (biometrics / device PIN)
-- Encrypted local database (AES-256, key kept in the Android Keystore / iOS Keychain)
+- Encrypted local SQLite database (SQLCipher AES-256, key kept in the Android Keystore / iOS Keychain)
 - Backup & restore (JSON), CSV export and CSV import, PDF budget report
 
 ## Project layout
 ```
 lib/
   logic/       pure Dart (money, budget math, recurring schedule, CSV) - unit tested
-  models/      Hive models and adapters
+  data/        SQLite layer: AppDatabase, tables, schema versions, one-time Hive import
+  models/      model classes (the @HiveType parts are only used by the Hive import)
   providers/   ExpenseProvider (state + database access)
   services/    backup, encryption, notifications, receipts, PDF
   screens/ widgets/ l10n/
-test/          unit tests, provider tests (real Hive), translation coverage
+test/          unit tests, provider + SQLite tests (real SQLite via sqflite_common_ffi), translation coverage
 ```
 
 ## Run
@@ -46,8 +47,11 @@ flutter test
 ## Notes for contributors
 - Money is stored as `double` for compatibility with existing data; every sum
   and every saved amount goes through `roundMoney` (2 decimals).
-- Adding a Hive field: give it a new `@HiveField` number with a `defaultValue`
-  and update the `.g.dart` (or run `dart run build_runner build`).
+- Database changes: raise `AppDatabase.schemaVersion`, add a step to
+  `AppDatabase.upgradeSchema` (for example `ALTER TABLE ... ADD COLUMN`), add the
+  column to the `TableSpec` in `lib/data/table_specs.dart`. Existing data is kept.
+- Several changes that belong together (restore, import, transfers, wipe) go in
+  `AppDatabase.instance.batch(() async { ... })`: one SQLite transaction, all or nothing.
 - Debt and transfer titles are stored in English and translated when shown
   (`ExpenseProvider.displayTitle`).
 - The PDF report is English only: the `pdf` package cannot shape Burmese text.
@@ -58,22 +62,26 @@ flutter test
 - Requires a recent Flutter (3.44+): `local_auth`, `image_picker` and
   `quick_actions` need it.
 
-## Performance
-Measured with real Hive on a desktop VM (a phone is typically 2-4x slower):
+## Database
+SQLite (SQLCipher, AES-256). The file is `expense_tracker.db` in the app folder.
+Tables are read into memory at start so screens stay synchronous; every change
+is written to SQLite immediately (write-through) and multi-step changes use one
+transaction. Large lists are never re-sorted or fully scanned per frame.
 
-| rows | screen getters | add a transaction | rename a category | open (encrypted) |
-|------|----------------|-------------------|-------------------|------------------|
-| 10,000 | 1-15 ms | ~4 ms | ~50 ms | ~55 ms |
-| 50,000 | 1-60 ms | ~5 ms | ~240 ms | ~230 ms |
+### Upgrading from the Hive version
+On the first start the old Hive boxes are copied into SQLite once, inside one
+transaction (row counts and the money total are verified, then the flag
+`legacy_hive_import` is saved in the `meta` table). The Hive files are only
+read, never deleted, so they remain a fallback copy. After a few releases remove
+Hive: the `hive` / `hive_flutter` / `hive_generator` / `build_runner`
+dependencies, `lib/data/legacy_hive_import.dart`, the `@HiveType` / `@HiveField`
+annotations and the `*.g.dart` adapters, and delete the old `*.hive` files.
 
-Hive keeps everything in memory, so a ledger of this size needs no SQLite /
-Drift. `test/performance_test.dart` guards against slow-downs (10,000 rows).
-Large lists are never re-sorted or fully scanned per frame: the month is found
-by binary search, balances use prefix sums, and expensive results are memoised
-until the next change.
-
-Switch to Drift only if you expect hundreds of thousands of rows or need
-server-side style queries.
+### Next steps (not done yet)
+- Move heavy totals (month sums, category sums, reports) into SQL queries.
+- Reference categories and wallets by id instead of by name.
+- Add a UNIQUE constraint on `id` after auditing the data for duplicates.
+- Recurring items with a custom interval: a schema version 2 migration.
 
 ## User guide
 The manual lives in `lib/guide/guide_content.dart` (pure data, every text in

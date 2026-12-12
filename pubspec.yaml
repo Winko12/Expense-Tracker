@@ -34,6 +34,12 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  # SQLite database, encrypted with SQLCipher (AES-256)
+  sqflite_sqlcipher: ^3.4.0
+  sqflite_common: ^2.5.0
+  # Hive is only kept to read the old data once and copy it into SQLite
+  # (lib/data/legacy_hive_import.dart). Remove it, the @HiveType annotations,
+  # the *.g.dart adapters and build_runner/hive_generator in a later release.
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   provider: ^6.1.5+1
@@ -67,7 +73,9 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  
+
+  # tests run the real SQLite engine on the desktop
+  sqflite_common_ffi: ^2.3.0
 
 
 

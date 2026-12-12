@@ -3,50 +3,23 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:expense_tracker/models/category_item.dart';
-import 'package:expense_tracker/models/debt_item.dart';
-import 'package:expense_tracker/models/debt_payment.dart';
-import 'package:expense_tracker/models/goal_item.dart';
-import 'package:expense_tracker/models/recurring_item.dart';
-import 'package:expense_tracker/models/template_item.dart';
+import 'package:expense_tracker/data/app_database.dart';
 import 'package:expense_tracker/models/transaction.dart';
-import 'package:expense_tracker/models/wallet_item.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
+
+import 'support/test_db.dart';
 
 void main() {
   late Directory dir;
+  late AppDatabase store;
   late ExpenseProvider p;
   const rows = 10000;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('expense_tracker_perf');
-    Hive.init(dir.path);
-    if (!Hive.isAdapterRegistered(0))
-      Hive.registerAdapter(TransactionAdapter());
-    if (!Hive.isAdapterRegistered(1))
-      Hive.registerAdapter(CategoryItemAdapter());
-    if (!Hive.isAdapterRegistered(2)) Hive.registerAdapter(DebtItemAdapter());
-    if (!Hive.isAdapterRegistered(3)) Hive.registerAdapter(WalletItemAdapter());
-    if (!Hive.isAdapterRegistered(4))
-      Hive.registerAdapter(RecurringItemAdapter());
-    if (!Hive.isAdapterRegistered(5)) Hive.registerAdapter(GoalItemAdapter());
-    if (!Hive.isAdapterRegistered(6))
-      Hive.registerAdapter(TemplateItemAdapter());
-    if (!Hive.isAdapterRegistered(7)) {
-      Hive.registerAdapter(DebtPaymentAdapter());
-    }
-    final box = await Hive.openBox<Transaction>('transactionsBox');
-    await Hive.openBox<CategoryItem>('categoriesBox');
-    await Hive.openBox<DebtItem>('debtsBox');
-    await Hive.openBox<WalletItem>('walletsBox');
-    await Hive.openBox<RecurringItem>('recurringBox');
-    await Hive.openBox<GoalItem>('goalsBox');
-    await Hive.openBox<TemplateItem>('templatesBox');
-    await Hive.openBox<DebtPayment>('debtPaymentsBox');
-    await Hive.openBox<DebtPayment>('debtPaymentsBox');
-    await Hive.openBox('settingsBox');
+    store = await openTestDatabase('${dir.path}/perf.db');
+    final box = store.transactions;
 
     final rnd = Random(7);
     final now = DateTime.now();
@@ -78,7 +51,7 @@ void main() {
   });
 
   tearDown(() async {
-    await Hive.close();
+    await store.close();
     await dir.delete(recursive: true);
   });
 

@@ -1,10 +1,9 @@
-// Integration tests for ExpenseProvider with a real (temporary) Hive database.
+// Integration tests for ExpenseProvider with a real (temporary) SQLite database.
 // Run with: flutter test
 import 'dart:io';
 
-import 'package:expense_tracker/models/category_item.dart';
+import 'package:expense_tracker/data/app_database.dart';
 import 'package:expense_tracker/models/debt_item.dart';
-import 'package:expense_tracker/models/debt_payment.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
 import 'package:expense_tracker/models/template_item.dart';
@@ -15,7 +14,8 @@ import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/models/wallet_item.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive/hive.dart';
+
+import 'support/test_db.dart';
 
 Transaction _tx(
   String id,
@@ -45,40 +45,25 @@ ExpenseProvider _newProvider() => ExpenseProvider()
 
 void main() {
   late Directory dir;
+  late String dbPath;
+  late AppDatabase store;
   late ExpenseProvider p;
+
+  /// Closes the database file and opens it again (like restarting the app).
+  Future<void> restartApp() async {
+    await store.close();
+    store = await openTestDatabase(dbPath);
+  }
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('expense_tracker_test');
-    Hive.init(dir.path);
-    if (!Hive.isAdapterRegistered(0))
-      Hive.registerAdapter(TransactionAdapter());
-    if (!Hive.isAdapterRegistered(1))
-      Hive.registerAdapter(CategoryItemAdapter());
-    if (!Hive.isAdapterRegistered(2)) Hive.registerAdapter(DebtItemAdapter());
-    if (!Hive.isAdapterRegistered(3)) Hive.registerAdapter(WalletItemAdapter());
-    if (!Hive.isAdapterRegistered(4))
-      Hive.registerAdapter(RecurringItemAdapter());
-    if (!Hive.isAdapterRegistered(5)) Hive.registerAdapter(GoalItemAdapter());
-    if (!Hive.isAdapterRegistered(6))
-      Hive.registerAdapter(TemplateItemAdapter());
-    if (!Hive.isAdapterRegistered(7)) {
-      Hive.registerAdapter(DebtPaymentAdapter());
-    }
-    await Hive.openBox<Transaction>('transactionsBox');
-    await Hive.openBox<CategoryItem>('categoriesBox');
-    await Hive.openBox<DebtItem>('debtsBox');
-    await Hive.openBox<WalletItem>('walletsBox');
-    await Hive.openBox<RecurringItem>('recurringBox');
-    await Hive.openBox<GoalItem>('goalsBox');
-    await Hive.openBox<TemplateItem>('templatesBox');
-    await Hive.openBox<DebtPayment>('debtPaymentsBox');
-    await Hive.openBox<DebtPayment>('debtPaymentsBox');
-    await Hive.openBox('settingsBox');
+    dbPath = '${dir.path}/test.db';
+    store = await openTestDatabase(dbPath);
     p = _newProvider();
   });
 
   tearDown(() async {
-    await Hive.close();
+    await store.close();
     await dir.delete(recursive: true);
   });
 
@@ -230,8 +215,7 @@ void main() {
       ..note = 'with milk'
       ..receiptPath = '/tmp/r.jpg';
     await p.addTransaction(tx);
-    await Hive.box<Transaction>('transactionsBox').close();
-    await Hive.openBox<Transaction>('transactionsBox');
+    await restartApp();
     final reloaded = _newProvider().transactions.single;
     expect(reloaded.note, 'with milk');
     expect(reloaded.receiptPath, '/tmp/r.jpg');
@@ -281,7 +265,7 @@ void main() {
     expect(p.onboardingDone, isFalse); // empty database -> show the tour
     p.completeOnboarding();
     expect(_newProvider().onboardingDone, isTrue);
-    await Hive.box('settingsBox').clear();
+    await store.settings.clear();
     await p.addTransaction(_tx('a', 1));
     expect(_newProvider().onboardingDone, isTrue);
   });
@@ -518,8 +502,7 @@ void main() {
     final due = DateTime(2030, 1, 5);
     await p.addDebt(debt('d1', 100, due: due)..note = 'Dinner');
     await p.settleDebt(p.activeDebts.single); // sets settledDate
-    await Hive.box<DebtItem>('debtsBox').close();
-    await Hive.openBox<DebtItem>('debtsBox');
+    await restartApp();
     final again = _newProvider().settledDebts.single;
     expect(again.dueDate, due);
     expect(again.note, 'Dinner');

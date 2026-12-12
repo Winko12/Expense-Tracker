@@ -1,11 +1,13 @@
 import 'package:hive/hive.dart';
 
+import '../data/stored_object.dart';
+
 part 'recurring_item.g.dart';
 
 /// A transaction that repeats (salary, rent, subscriptions...).
 /// Due occurrences are turned into normal transactions by the provider.
 @HiveType(typeId: 4) // Transaction=0, Category=1, Debt=2, Wallet=3
-class RecurringItem extends HiveObject {
+class RecurringItem extends StoredObject {
   @HiveField(0)
   String id;
 

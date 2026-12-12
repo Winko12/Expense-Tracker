@@ -1,121 +1,72 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart';
 
-import '../models/category_item.dart';
-import '../models/debt_item.dart';
-import '../models/debt_payment.dart';
-import '../models/goal_item.dart';
-import '../models/recurring_item.dart';
-import '../models/template_item.dart';
-import '../models/transaction.dart';
-import '../models/wallet_item.dart';
+import '../data/app_database.dart';
+import '../data/legacy_hive_import.dart';
 
-/// Opens every Hive box encrypted (AES-256).
+/// Opens the encrypted SQLite database (SQLCipher, AES-256).
 ///
 /// * The key is generated once and kept in the platform keystore
 ///   (Android Keystore / iOS Keychain) via flutter_secure_storage.
-/// * Existing plain-text boxes are migrated automatically. Each box is
-///   backed up to `<box>.hive.migrate.bak` first; the backup is only deleted
-///   after the encrypted copy was verified, and an interrupted migration is
-///   restarted from that backup.
-/// * If the keystore is unavailable the app still opens (unencrypted) rather
-///   than losing access to the user's data.
+/// * The first time the new version starts, the old Hive data is copied into
+///   SQLite once ([LegacyHiveImport]). The Hive files are kept untouched as a
+///   fallback copy.
+/// * If the key is missing while the database file exists, the app stops with
+///   a clear message instead of creating a new empty database. That would
+///   make the existing data unreadable for good.
 class SecurityService {
   SecurityService._();
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
-  static const String _keyName = 'hive_encryption_key_v1';
-  static const String _flagPrefix = 'hive_box_encrypted_v1_';
+  static const String _keyName = 'sqlite_encryption_key_v1';
 
-  /// Opens all boxes. Adapters must be registered before calling.
-  /// Returns true when the data is encrypted.
-  static Future<bool> openAllBoxes() async {
-    HiveAesCipher? cipher;
-    try {
-      cipher = HiveAesCipher(await _loadOrCreateKey());
-    } catch (_) {
-      cipher = null;
-    }
+  /// File name inside the app documents folder.
+  static const String databaseFileName = 'expense_tracker.db';
+
+  /// Opens the database, imports the old Hive data once, and installs it as
+  /// [AppDatabase.instance].
+  static Future<AppDatabase> openDatabaseEncrypted() async {
     final dir = (await getApplicationDocumentsDirectory()).path;
+    final path = '$dir/$databaseFileName';
+    final key = await _loadOrCreateKey(path);
 
-    await _openBox<Transaction>(
-      'transactionsBox',
-      cipher,
-      dir,
-      (e) => e.copy(),
+    final db = await openDatabase(
+      path,
+      password: key,
+      version: AppDatabase.schemaVersion,
+      onCreate: AppDatabase.createSchema,
+      onUpgrade: AppDatabase.upgradeSchema,
     );
-    await _openBox<CategoryItem>('categoriesBox', cipher, dir, (e) => e.copy());
-    await _openBox<DebtItem>('debtsBox', cipher, dir, (e) => e.copy());
-    await _openBox<DebtPayment>(
-      'debtPaymentsBox',
-      cipher,
-      dir,
-      (e) => e.copy(),
-    );
-    await _openBox<WalletItem>('walletsBox', cipher, dir, (e) => e.copy());
-    await _openBox<RecurringItem>('recurringBox', cipher, dir, (e) => e.copy());
-    await _openBox<GoalItem>('goalsBox', cipher, dir, (e) => e.copy());
-    await _openBox<TemplateItem>('templatesBox', cipher, dir, (e) => e.copy());
-    await _openBox<dynamic>('settingsBox', cipher, dir, (e) => e);
-    return cipher != null;
+    final store = await AppDatabase.attach(db);
+    try {
+      await LegacyHiveImport.run(store);
+    } catch (_) {
+      await store.close();
+      rethrow;
+    }
+    return store;
   }
 
-  static Future<List<int>> _loadOrCreateKey() async {
+  static Future<String> _loadOrCreateKey(String dbPath) async {
     final stored = await _storage.read(key: _keyName);
-    if (stored != null) return base64Url.decode(stored);
-    final key = Hive.generateSecureKey();
-    await _storage.write(key: _keyName, value: base64Url.encode(key));
+    if (stored != null && stored.isNotEmpty) return stored;
+
+    if (await File(dbPath).exists()) {
+      throw StateError(
+        'The database key was not found on this phone, so the database '
+        'cannot be opened.',
+      );
+    }
+
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    final key = base64Url.encode(bytes);
+    await _storage.write(key: _keyName, value: key);
     return key;
-  }
-
-  static Future<Box<T>> _openBox<T>(
-    String name,
-    HiveAesCipher? cipher,
-    String dir,
-    T Function(T value) copy,
-  ) async {
-    if (cipher == null) return Hive.openBox<T>(name);
-
-    final flag = '$_flagPrefix$name';
-    if (await _storage.read(key: flag) == '1') {
-      return Hive.openBox<T>(name, encryptionCipher: cipher);
-    }
-
-    final file = File('$dir/${name.toLowerCase()}.hive');
-    final backup = File('${file.path}.migrate.bak');
-
-    // A previous migration was interrupted: go back to the untouched copy.
-    if (await backup.exists()) {
-      await backup.copy(file.path);
-    }
-
-    if (!await file.exists()) {
-      // Fresh install, nothing to migrate.
-      final box = await Hive.openBox<T>(name, encryptionCipher: cipher);
-      await _storage.write(key: flag, value: '1');
-      return box;
-    }
-
-    await file.copy(backup.path);
-    final plain = await Hive.openBox<T>(name);
-    final entries = <dynamic, T>{
-      for (final e in plain.toMap().entries) e.key: copy(e.value),
-    };
-    await plain.close();
-    await Hive.deleteBoxFromDisk(name);
-
-    final box = await Hive.openBox<T>(name, encryptionCipher: cipher);
-    await box.putAll(entries);
-    await box.flush();
-    if (box.length != entries.length) {
-      throw StateError('Encrypting "$name" failed. Your data was not changed.');
-    }
-    await _storage.write(key: flag, value: '1');
-    await backup.delete();
-    return box;
   }
 }

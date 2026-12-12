@@ -1,0 +1,463 @@
+import 'dart:collection';
+import 'dart:convert';
+
+// `show`: sqflite also exports a class named Transaction (our model has that name).
+import 'package:sqflite_common/sqlite_api.dart'
+    show Batch, ConflictAlgorithm, Database;
+
+import '../models/category_item.dart';
+import '../models/debt_item.dart';
+import '../models/debt_payment.dart';
+import '../models/goal_item.dart';
+import '../models/recurring_item.dart';
+import '../models/template_item.dart';
+import '../models/transaction.dart';
+import '../models/wallet_item.dart';
+import 'stored_object.dart';
+import 'table_specs.dart';
+
+/// The app's SQLite database.
+///
+/// How it works
+/// * Every record table is read into memory once, when the app starts, so
+///   screens keep reading lists synchronously (no `await` in build code).
+/// * Every change updates the in-memory list immediately and is written to
+///   SQLite right away (write-through). SQLite is the single source of truth:
+///   closing and reopening the database gives back exactly the same data.
+/// * [batch] groups many changes into ONE SQLite transaction: they are all
+///   saved or none are (restore, CSV import, "clear all data", transfers).
+/// * The schema is versioned ([schemaVersion] + [upgradeSchema]) so future
+///   features (new columns, new tables) can migrate existing data safely.
+///
+/// The database file itself is opened (and encrypted) by SecurityService;
+/// this class only needs an open [Database].
+class AppDatabase {
+  AppDatabase._(this._db) {
+    transactions = SqlTable<Transaction>(this, transactionSpec);
+    categories = SqlTable<CategoryItem>(this, categorySpec);
+    wallets = SqlTable<WalletItem>(this, walletSpec);
+    debts = SqlTable<DebtItem>(this, debtSpec);
+    payments = SqlTable<DebtPayment>(this, debtPaymentSpec);
+    recurring = SqlTable<RecurringItem>(this, recurringSpec);
+    goals = SqlTable<GoalItem>(this, goalSpec);
+    templates = SqlTable<TemplateItem>(this, templateSpec);
+    settings = SettingsTable(this);
+  }
+
+  /// Current schema version. Raise it and add a step to [upgradeSchema]
+  /// whenever a table changes.
+  static const int schemaVersion = 1;
+
+  static AppDatabase? _instance;
+
+  /// The open database. Throws if [attach] was not called yet.
+  static AppDatabase get instance {
+    final i = _instance;
+    if (i == null) {
+      throw StateError('AppDatabase is not open. Call AppDatabase.attach().');
+    }
+    return i;
+  }
+
+  static bool get isOpen => _instance != null;
+
+  final Database _db;
+
+  late final SqlTable<Transaction> transactions;
+  late final SqlTable<CategoryItem> categories;
+  late final SqlTable<WalletItem> wallets;
+  late final SqlTable<DebtItem> debts;
+  late final SqlTable<DebtPayment> payments;
+  late final SqlTable<RecurringItem> recurring;
+  late final SqlTable<GoalItem> goals;
+  late final SqlTable<TemplateItem> templates;
+  late final SettingsTable settings;
+
+  /// The raw sqflite database (for the one-time Hive import and for tests).
+  Database get rawDatabase => _db;
+
+  // -------------------------------------------------------------------
+  // Schema (pass these to openDatabase as onCreate / onUpgrade)
+  // -------------------------------------------------------------------
+
+  /// Creates every table of the current version.
+  static Future<void> createSchema(Database db, int version) async {
+    final b = db.batch();
+    for (final spec in _specs) {
+      b.execute(spec.createSql);
+      for (final sql in spec.indexSql) {
+        b.execute(sql);
+      }
+    }
+    b.execute(createSettingsSql);
+    b.execute(createMetaSql);
+    await b.commit(noResult: true);
+  }
+
+  /// Moves an existing database to [newVersion], one version at a time.
+  ///
+  /// Example for the future:
+  /// ```dart
+  /// if (oldVersion < 2) {
+  ///   await db.execute('ALTER TABLE recurring_items '
+  ///       'ADD COLUMN interval_days INTEGER');
+  /// }
+  /// ```
+  static Future<void> upgradeSchema(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    // Version 1 is the first SQLite schema, nothing to upgrade yet.
+  }
+
+  static List<TableSpec<StoredObject>> get _specs => [
+    transactionSpec,
+    categorySpec,
+    walletSpec,
+    debtSpec,
+    debtPaymentSpec,
+    recurringSpec,
+    goalSpec,
+    templateSpec,
+  ];
+
+  // -------------------------------------------------------------------
+  // Opening / closing
+  // -------------------------------------------------------------------
+
+  /// Loads every table into memory and makes this the app's database.
+  static Future<AppDatabase> attach(Database db) async {
+    final store = AppDatabase._(db);
+    await store.reload();
+    _instance = store;
+    return store;
+  }
+
+  /// Re-reads everything from SQLite. Used after a failed write (so memory
+  /// never differs from the file) and by tests to simulate an app restart.
+  Future<void> reload() async {
+    await transactions._loadFromDisk();
+    await categories._loadFromDisk();
+    await wallets._loadFromDisk();
+    await debts._loadFromDisk();
+    await payments._loadFromDisk();
+    await recurring._loadFromDisk();
+    await goals._loadFromDisk();
+    await templates._loadFromDisk();
+    await settings._loadFromDisk();
+  }
+
+  Future<void> close() async {
+    if (identical(_instance, this)) _instance = null;
+    await _db.close();
+  }
+
+  // -------------------------------------------------------------------
+  // Meta values (migration flags etc.)
+  // -------------------------------------------------------------------
+
+  Future<String?> getMeta(String key) async {
+    final rows = await _db.query(
+      kMetaTable,
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String?;
+  }
+
+  Future<void> setMeta(String key, String value) async {
+    await _db.insert(kMetaTable, {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  // -------------------------------------------------------------------
+  // Writing
+  // -------------------------------------------------------------------
+
+  Batch? _scope;
+
+  /// Runs [action] and saves every change it makes in ONE SQLite
+  /// transaction. If [action] throws, nothing is written and the in-memory
+  /// lists are restored from disk. Calls can be nested (the inner call joins
+  /// the outer one).
+  Future<T> batch<T>(Future<T> Function() action) async {
+    if (_scope != null) return action();
+    final b = _db.batch();
+    _scope = b;
+    try {
+      final result = await action();
+      _scope = null;
+      await b.commit(noResult: true);
+      return result;
+    } catch (_) {
+      _scope = null;
+      await _reloadQuietly();
+      rethrow;
+    }
+  }
+
+  Future<void> _write(void Function(Batch b) fill) async {
+    final scope = _scope;
+    if (scope != null) {
+      fill(scope);
+      return;
+    }
+    final b = _db.batch();
+    fill(b);
+    try {
+      await b.commit(noResult: true);
+    } catch (_) {
+      await _reloadQuietly();
+      rethrow;
+    }
+  }
+
+  Future<void> _reloadQuietly() async {
+    try {
+      await reload();
+    } catch (_) {
+      // Keep the original error; the next start reads the file anyway.
+    }
+  }
+}
+
+/// One record table. Reads are synchronous (from memory), writes go to SQLite.
+///
+/// The API intentionally looks like Hive's `Box` (`values`, `add`, `addAll`,
+/// `putAll`, `clear`, `isEmpty`, ...) so the rest of the app stays unchanged.
+class SqlTable<T extends StoredObject> implements StoredTable {
+  SqlTable(this._owner, this.spec);
+
+  final AppDatabase _owner;
+  final TableSpec<T> spec;
+
+  /// Ordered by key (insertion order).
+  final List<T> _items = <T>[];
+  int _nextKey = 1;
+
+  /// All records in insertion order (a live read-only view).
+  Iterable<T> get values => UnmodifiableListView<T>(_items);
+
+  int get length => _items.length;
+  bool get isEmpty => _items.isEmpty;
+  bool get isNotEmpty => _items.isNotEmpty;
+
+  /// Stores a new record and returns its key.
+  Future<int> add(T value) {
+    final key = _attach(value);
+    _items.add(value);
+    return _owner
+        ._write((b) {
+          b.insert(spec.name, _row(value));
+        })
+        .then((_) => key);
+  }
+
+  /// Stores many records in one SQLite transaction.
+  Future<Iterable<int>> addAll(Iterable<T> values) {
+    final keys = <int>[];
+    final rows = <Map<String, Object?>>[];
+    for (final value in values) {
+      keys.add(_attach(value));
+      _items.add(value);
+      rows.add(_row(value));
+    }
+    if (rows.isEmpty) return Future<Iterable<int>>.value(keys);
+    return _owner
+        ._write((b) {
+          for (final row in rows) {
+            b.insert(spec.name, row);
+          }
+        })
+        .then((_) => keys);
+  }
+
+  /// Saves the current field values of records that are already stored.
+  /// (The map keys are ignored; every record knows its own key.)
+  Future<void> putAll(Map<dynamic, T> entries) {
+    final rows = <Map<String, Object?>>[];
+    for (final value in entries.values) {
+      if (!identical(value.table, this) || value.key == null) {
+        throw StateError('Cannot save an object that is not in this table.');
+      }
+      rows.add(_row(value));
+    }
+    if (rows.isEmpty) return Future<void>.value();
+    return _owner._write((b) {
+      for (final row in rows) {
+        b.insert(spec.name, row, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  }
+
+  /// Removes every record. Returns how many were removed.
+  Future<int> clear() {
+    final count = _items.length;
+    for (final item in _items) {
+      item.table = null;
+      item.key = null;
+    }
+    _items.clear();
+    return _owner
+        ._write((b) {
+          b.delete(spec.name);
+        })
+        .then((_) => count);
+  }
+
+  @override
+  Future<void> saveObject(StoredObject object) {
+    final value = object as T;
+    return _owner._write((b) {
+      b.insert(
+        spec.name,
+        _row(value),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
+
+  @override
+  Future<void> deleteObject(StoredObject object) {
+    final key = object.key!;
+    final index = _indexOfKey(key);
+    if (index >= 0) _items.removeAt(index);
+    object.table = null;
+    object.key = null;
+    return _owner._write((b) {
+      b.delete(spec.name, where: 'seq = ?', whereArgs: [key]);
+    });
+  }
+
+  // ----- internals -----
+
+  Map<String, Object?> _row(T value) => <String, Object?>{
+    'seq': value.key,
+    ...spec.toRow(value),
+  };
+
+  int _attach(T value) {
+    if (value.table != null) {
+      throw StateError('This object is already stored. Add a copy instead.');
+    }
+    final key = _nextKey++;
+    value.key = key;
+    value.table = this;
+    return key;
+  }
+
+  /// Binary search (keys are ascending).
+  int _indexOfKey(int key) {
+    var lo = 0;
+    var hi = _items.length - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      final k = _items[mid].key!;
+      if (k == key) return mid;
+      if (k < key) {
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return -1;
+  }
+
+  Future<void> _loadFromDisk() async {
+    final rows = await _owner._db.query(spec.name, orderBy: 'seq ASC');
+    for (final item in _items) {
+      item.table = null;
+      item.key = null;
+    }
+    _items.clear();
+    var maxKey = 0;
+    for (final row in rows) {
+      final item = spec.fromRow(row);
+      final key = (row['seq'] as num).toInt();
+      item.key = key;
+      item.table = this;
+      _items.add(item);
+      if (key > maxKey) maxKey = key;
+    }
+    _nextKey = maxKey + 1;
+  }
+}
+
+/// The key/value settings (language, currency, budget cycle, ...).
+///
+/// Values are stored as JSON text, so booleans, numbers, strings, lists and
+/// maps keep their type. Reads come from memory.
+class SettingsTable {
+  SettingsTable(this._owner);
+
+  final AppDatabase _owner;
+  final Map<String, Object?> _data = <String, Object?>{};
+
+  /// Returns the stored value, or [defaultValue] when the key is missing.
+  dynamic get(String key, {Object? defaultValue}) =>
+      _data.containsKey(key) ? _data[key] : defaultValue;
+
+  bool containsKey(String key) => _data.containsKey(key);
+
+  Iterable<String> get keys => _data.keys;
+
+  Future<void> put(String key, Object? value) {
+    final encoded = jsonEncode(jsonSafe(value));
+    // Keep exactly what a restart would read back (a private copy).
+    _data[key] = jsonDecode(encoded);
+    return _owner._write((b) {
+      b.insert(kSettingsTable, {
+        'key': key,
+        'value': encoded,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  Future<void> delete(String key) {
+    _data.remove(key);
+    return _owner._write((b) {
+      b.delete(kSettingsTable, where: 'key = ?', whereArgs: [key]);
+    });
+  }
+
+  Future<int> clear() {
+    final count = _data.length;
+    _data.clear();
+    return _owner
+        ._write((b) {
+          b.delete(kSettingsTable);
+        })
+        .then((_) => count);
+  }
+
+  Future<void> _loadFromDisk() async {
+    final rows = await _owner._db.query(kSettingsTable);
+    _data.clear();
+    for (final row in rows) {
+      try {
+        _data[row['key'] as String] = jsonDecode(row['value'] as String);
+      } catch (_) {
+        // A value that cannot be decoded is skipped (the default is used).
+      }
+    }
+  }
+}
+
+/// Turns a settings value into something `jsonEncode` accepts: map keys
+/// become strings, sets become lists, dates become milliseconds.
+Object? jsonSafe(Object? value) {
+  if (value == null || value is bool || value is String) return value;
+  if (value is num) return value;
+  if (value is DateTime) return value.millisecondsSinceEpoch;
+  if (value is Map) {
+    return <String, Object?>{
+      for (final e in value.entries) e.key.toString(): jsonSafe(e.value),
+    };
+  }
+  if (value is Iterable) return [for (final e in value) jsonSafe(e)];
+  return value.toString();
+}

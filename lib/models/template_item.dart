@@ -1,10 +1,12 @@
 import 'package:hive/hive.dart';
 
+import '../data/stored_object.dart';
+
 part 'template_item.g.dart';
 
 /// A saved quick entry ("Coffee 1500 Food Cash"). Amount 0 = ask each time.
 @HiveType(typeId: 6) // Transaction=0 ... Recurring=4, Goal=5
-class TemplateItem extends HiveObject {
+class TemplateItem extends StoredObject {
   @HiveField(0)
   String id;
 

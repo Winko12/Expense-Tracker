@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
 
+import '../data/app_database.dart';
 import '../l10n/app_strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/budget_math.dart';
@@ -85,16 +85,15 @@ class ExpenseProvider extends ChangeNotifier {
   // ==========================================
   // BOXES
   // ==========================================
-  Box<Transaction> get _txBox => Hive.box<Transaction>('transactionsBox');
-  Box<CategoryItem> get _catBox => Hive.box<CategoryItem>('categoriesBox');
-  Box<DebtItem> get _debtBox => Hive.box<DebtItem>('debtsBox');
-  Box<WalletItem> get _walletBox => Hive.box<WalletItem>('walletsBox');
-  Box<RecurringItem> get _recurringBox =>
-      Hive.box<RecurringItem>('recurringBox');
-  Box<GoalItem> get _goalBox => Hive.box<GoalItem>('goalsBox');
-  Box<DebtPayment> get _paymentBox => Hive.box<DebtPayment>('debtPaymentsBox');
-  Box<TemplateItem> get _templateBox => Hive.box<TemplateItem>('templatesBox');
-  Box get _settings => Hive.box('settingsBox');
+  SqlTable<Transaction> get _txBox => AppDatabase.instance.transactions;
+  SqlTable<CategoryItem> get _catBox => AppDatabase.instance.categories;
+  SqlTable<DebtItem> get _debtBox => AppDatabase.instance.debts;
+  SqlTable<WalletItem> get _walletBox => AppDatabase.instance.wallets;
+  SqlTable<RecurringItem> get _recurringBox => AppDatabase.instance.recurring;
+  SqlTable<GoalItem> get _goalBox => AppDatabase.instance.goals;
+  SqlTable<DebtPayment> get _paymentBox => AppDatabase.instance.payments;
+  SqlTable<TemplateItem> get _templateBox => AppDatabase.instance.templates;
+  SettingsTable get _settings => AppDatabase.instance.settings;
 
   /// Set from main.dart (keeps this class free of platform plugins).
   ReminderScheduler? reminderScheduler;
@@ -1087,16 +1086,20 @@ class ExpenseProvider extends ChangeNotifier {
       partnerId = 'transfer_out_${id.substring('transfer_in_'.length)}';
     }
     removed.add(transaction.copy());
-    if (partnerId != null) {
-      final partner = _txById(partnerId);
-      if (partner != null) {
-        removed.add(partner.copy());
-        await partner.delete();
-        if (!_transactions.remove(partner)) needsReload = true;
+    final pid = partnerId;
+    // One SQLite transaction: both sides of a transfer go together.
+    await AppDatabase.instance.batch(() async {
+      if (pid != null) {
+        final partner = _txById(pid);
+        if (partner != null) {
+          removed.add(partner.copy());
+          await partner.delete();
+          if (!_transactions.remove(partner)) needsReload = true;
+        }
       }
-    }
-    await transaction.delete();
-    if (!_transactions.remove(transaction)) needsReload = true;
+      await transaction.delete();
+      if (!_transactions.remove(transaction)) needsReload = true;
+    });
     if (needsReload) {
       needsReload = false;
       loadTransactions();
@@ -1128,11 +1131,14 @@ class ExpenseProvider extends ChangeNotifier {
   /// Wipes transactions, debts and recurring rules. Categories, wallets and
   /// settings are kept.
   Future<void> clearAllData() async {
-    await _txBox.clear();
-    await _debtBox.clear();
-    await _recurringBox.clear();
-    await _goalBox.clear();
-    await _paymentBox.clear();
+    // One SQLite transaction: either everything is wiped or nothing is.
+    await AppDatabase.instance.batch(() async {
+      await _txBox.clear();
+      await _debtBox.clear();
+      await _recurringBox.clear();
+      await _goalBox.clear();
+      await _paymentBox.clear();
+    });
     loadTransactions();
     loadDebts();
     loadRecurring();
@@ -1151,30 +1157,33 @@ class ExpenseProvider extends ChangeNotifier {
     final value = roundMoney(amount);
     if (fromWallet == toWallet || value <= 0) return false;
     final gid = newId();
-    await _txBox.add(
-      Transaction(
-        id: 'transfer_out_$gid',
-        title: 'Transfer to $toWallet',
-        amount: value,
-        date: date,
-        isExpense: true,
-        category: 'Transfer',
-        paymentMethod: fromWallet,
-        isTransfer: true,
-      ),
-    );
-    await _txBox.add(
-      Transaction(
-        id: 'transfer_in_$gid',
-        title: 'Transfer from $fromWallet',
-        amount: value,
-        date: date,
-        isExpense: false,
-        category: 'Transfer',
-        paymentMethod: toWallet,
-        isTransfer: true,
-      ),
-    );
+    // One SQLite transaction: a half-saved transfer would break the balances.
+    await AppDatabase.instance.batch(() async {
+      await _txBox.add(
+        Transaction(
+          id: 'transfer_out_$gid',
+          title: 'Transfer to $toWallet',
+          amount: value,
+          date: date,
+          isExpense: true,
+          category: 'Transfer',
+          paymentMethod: fromWallet,
+          isTransfer: true,
+        ),
+      );
+      await _txBox.add(
+        Transaction(
+          id: 'transfer_in_$gid',
+          title: 'Transfer from $fromWallet',
+          amount: value,
+          date: date,
+          isExpense: false,
+          category: 'Transfer',
+          paymentMethod: toWallet,
+          isTransfer: true,
+        ),
+      );
+    });
     loadTransactions();
     return true;
   }

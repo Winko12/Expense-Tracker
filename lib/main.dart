@@ -1,16 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 
-import 'models/category_item.dart';
-import 'models/debt_item.dart';
-import 'models/debt_payment.dart';
-import 'models/goal_item.dart';
-import 'models/recurring_item.dart';
-import 'models/template_item.dart';
-import 'models/transaction.dart';
-import 'models/wallet_item.dart';
 import 'providers/expense_provider.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -23,26 +14,16 @@ import 'widgets/quick_actions_handler.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Hive + adapters
-  await Hive.initFlutter();
-  Hive.registerAdapter(TransactionAdapter());
-  Hive.registerAdapter(CategoryItemAdapter());
-  Hive.registerAdapter(DebtItemAdapter());
-  Hive.registerAdapter(WalletItemAdapter());
-  Hive.registerAdapter(RecurringItemAdapter());
-  Hive.registerAdapter(GoalItemAdapter());
-  Hive.registerAdapter(TemplateItemAdapter());
-  Hive.registerAdapter(DebtPaymentAdapter());
-
-  // 2. Open all boxes encrypted (migrates old plain-text data once)
+  // 1. Open the encrypted SQLite database. The first start after the update
+  //    copies the old Hive data into it (the Hive files are kept as a backup).
   try {
-    await SecurityService.openAllBoxes();
+    await SecurityService.openDatabaseEncrypted();
   } catch (e) {
     runApp(StartupErrorApp(message: e.toString()));
     return;
   }
 
-  // 3. Build the provider and load everything
+  // 2. Build the provider and load everything
   final provider = ExpenseProvider()
     ..reminderScheduler = NotificationService.syncDailyReminder
     ..alertNotifier = NotificationService.showAlert

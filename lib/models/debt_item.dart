@@ -1,9 +1,11 @@
 import 'package:hive/hive.dart';
 
+import '../data/stored_object.dart';
+
 part 'debt_item.g.dart';
 
 @HiveType(typeId: 2) // Transaction is 0, Category is 1, Debt is 2!
-class DebtItem extends HiveObject {
+class DebtItem extends StoredObject {
   @HiveField(0)
   String id;
 

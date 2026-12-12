@@ -1,10 +1,12 @@
 import 'package:hive/hive.dart';
 
+import '../data/stored_object.dart';
+
 // This tells Flutter that a generated file will be created soon
 part 'transaction.g.dart';
 
 @HiveType(typeId: 0)
-class Transaction extends HiveObject {
+class Transaction extends StoredObject {
   @HiveField(0)
   String id;
 
@@ -54,7 +56,7 @@ class Transaction extends HiveObject {
     this.receiptPath,
   });
 
-  /// Detached copy (not bound to any Hive box). Used for undo and migration.
+  /// Detached copy (not stored in the database). Used for undo and migration.
   Transaction copy() => Transaction(
     id: id,
     title: title,
