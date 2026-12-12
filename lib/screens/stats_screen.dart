@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../models/stats_filter.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/home/dashboard_cards.dart';
 import '../widgets/stats/insights_card.dart';
 import '../widgets/stats/trend_chart.dart';
 import '../widgets/stats/wallet_trend_card.dart';
@@ -44,7 +45,23 @@ class _StatsScreenState extends State<StatsScreen> {
       case 'Investment':
         return const Color(0xFF5AC8FA);
       default:
-        return const Color(0xFF8E8E93);
+        // Other / custom categories: a stable colour from the name, so two
+        // different categories never look the same grey.
+        const palette = [
+          Color(0xFF30B0C7),
+          Color(0xFFA2845E),
+          Color(0xFF32ADE6),
+          Color(0xFFFF6482),
+          Color(0xFF64D2FF),
+          Color(0xFFBF5AF2),
+          Color(0xFF63E6BE),
+          Color(0xFFFFD60A),
+        ];
+        var h = 0;
+        for (final c in category.codeUnits) {
+          h = (h * 31 + c) & 0x7fffffff;
+        }
+        return palette[h % palette.length];
     }
   }
 
@@ -200,18 +217,6 @@ class _StatsScreenState extends State<StatsScreen> {
                   ],
                 ),
               ),
-              // Clear Date button if a date is picked
-              // actions: [
-              //   if (provider.statsDateRange != null)
-              //     IconButton(
-              //       icon: const Icon(
-              //         CupertinoIcons.clear_thick,
-              //         size: 18,
-              //         color: Colors.grey,
-              //       ),
-              //       onPressed: () => provider.setStatsDateRange(null),
-              //     ),
-              // ],
             ),
 
             // ==========================================
@@ -308,76 +313,14 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ),
 
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(CupertinoIcons.doc_chart_fill),
-                    title: Text(provider.t('Reports')),
-                    subtitle: Text(
-                      provider.t('Weekly, monthly and yearly summaries'),
-                    ),
-                    trailing: const Icon(
-                      CupertinoIcons.chevron_right,
-                      size: 16,
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      CupertinoPageRoute(
-                        builder: (context) => const ReportsScreen(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
             // ==========================================
-            // 2a. NET WORTH + INSIGHTS
-            // ==========================================
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: InsightsCard(provider: provider)
-                    .animate()
-                    .fade(delay: 300.ms),
-              ),
-            ),
-
-            // ==========================================
-            // 2b. INCOME vs EXPENSE TREND (last 6 months)
-            // ==========================================
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: TrendChart(
-                  data: provider.monthlyTrend(months: 6),
-                  title:
-                      '${provider.t('Trend')} • ${provider.t('Last 6 Months')}',
-                  incomeLabel: provider.t('Income'),
-                  expenseLabel: provider.t('Expense'),
-                ).animate().fade(delay: 350.ms),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: WalletTrendCard(provider: provider)
-                    .animate()
-                    .fade(delay: 400.ms),
-              ),
-            ),
-
-            // ==========================================
-            // 3. CATEGORY LIST
+            // 3. CATEGORY LIST (right under the chart: the main answer)
             // ==========================================
             if (categoryData.isEmpty)
-              SliverFillRemaining(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(40.0),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(40.0),
+                  child: Center(
                     child: Text(
                       provider.t('No transactions found.'),
                       style: const TextStyle(color: Colors.grey),
@@ -436,12 +379,23 @@ class _StatsScreenState extends State<StatsScreen> {
                             ),
                             const SizedBox(width: 16),
                             Expanded(
-                              child: Text(
-                                provider.t(entry.key),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    provider.t(entry.key),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  UsageBar(
+                                    ratio: percentage / 100,
+                                    color: _getCategoryColor(entry.key),
+                                    height: 5,
+                                  ),
+                                ],
                               ),
                             ),
                             Column(
@@ -476,6 +430,75 @@ class _StatsScreenState extends State<StatsScreen> {
                   }, childCount: categoryData.length),
                 ),
               ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SectionHeader(title: provider.t('Insights')),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: InsightsCard(provider: provider)
+                    .animate()
+                    .fade(delay: 300.ms),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(CupertinoIcons.doc_chart_fill),
+                    title: Text(provider.t('Reports')),
+                    subtitle: Text(
+                      provider.t('Weekly, monthly and yearly summaries'),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      CupertinoPageRoute(
+                        builder: (context) => const ReportsScreen(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SectionHeader(title: provider.t('Trends')),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: TrendChart(
+                  data: provider.monthlyTrend(months: 6),
+                  title:
+                      '${provider.t('Trend')} • ${provider.t('Last 6 Months')}',
+                  incomeLabel: provider.t('Income'),
+                  expenseLabel: provider.t('Expense'),
+                ).animate().fade(delay: 350.ms),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: WalletTrendCard(provider: provider)
+                    .animate()
+                    .fade(delay: 400.ms),
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 100)),
           ],
         );
       },

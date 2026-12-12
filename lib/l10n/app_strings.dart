@@ -15,6 +15,12 @@ class AppStrings {
 
   static const Map<String, String> _my = {
     'Dashboard': 'ပင်မစာမျက်နှာ',
+    'Trends': 'အပြောင်းအလဲများ',
+    '{count} overdue': 'ကျော်လွန်နေသည် {count} ခု',
+    'Swipe right to record a payment, left to delete':
+        'ညာသို့ဆွဲ၍ ပြန်ဆပ်မှုမှတ်ပါ၊ ဘယ်သို့ဆွဲ၍ ဖျက်ပါ',
+    'Lent or borrowed money? Add it here so you never forget.':
+        'ချေးထားတာ၊ ချေးယူထားတာ ရှိပါသလား? မမေ့စေရန် ဒီမှာ မှတ်ထားပါ။',
     'Try next': 'နောက်တစ်ဆင့် စမ်းကြည့်ပါ',
     'Show everything': 'အားလုံးကို ပြပါ',
     'Switch to simple view': 'ရိုးရှင်းသောမြင်ကွင်းသို့ ပြောင်းပါ',

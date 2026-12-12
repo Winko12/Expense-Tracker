@@ -70,6 +70,52 @@ class _DebtsScreenState extends State<DebtsScreen> {
     ),
   );
 
+  Widget _summaryCard(
+    String label,
+    String value,
+    Color color,
+    IconData icon,
+    bool isDark,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: color, size: 16),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<bool?> _confirm(
     BuildContext context,
     ExpenseProvider provider,
@@ -274,6 +320,19 @@ class _DebtsScreenState extends State<DebtsScreen> {
                   ),
                 ],
               ),
+              if (!debt.isSettled)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.only(top: 8),
+                    minimumSize: Size.zero,
+                    onPressed: () => showPaymentSheet(context, provider, debt),
+                    child: Text(
+                      provider.t('Record Payment'),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
               if (partly) ...[
                 const SizedBox(height: 10),
                 LinearProgressIndicator(
@@ -382,6 +441,14 @@ class _DebtsScreenState extends State<DebtsScreen> {
         ? provider.settledNetDebt
         : provider.activeNetDebt;
 
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final overdueCount = settledView
+        ? 0
+        : fullList
+              .where((d) => d.dueDate != null && d.dueDate!.isBefore(today))
+              .length;
+
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
@@ -417,41 +484,38 @@ class _DebtsScreenState extends State<DebtsScreen> {
             padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
             child: Column(
               children: [
-                Text(
-                  provider.t('Net Debt'),
-                  style: const TextStyle(
-                    color: Colors.grey,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  format.format(netDebt),
-                  style: TextStyle(
-                    fontSize: 42,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 10,
-                  runSpacing: 8,
+                Row(
                   children: [
-                    _pill(
-                      '${provider.t('Owed to Me')}: ${format.format(owedToMe)}',
+                    _summaryCard(
+                      provider.t('Owed to Me'),
+                      format.format(owedToMe),
                       CupertinoColors.activeGreen,
                       CupertinoIcons.arrow_down_left,
+                      isDark,
                     ),
-                    _pill(
-                      '${provider.t('I Owe')}: ${format.format(iOwe)}',
+                    const SizedBox(width: 12),
+                    _summaryCard(
+                      provider.t('I Owe'),
+                      format.format(iOwe),
                       CupertinoColors.destructiveRed,
                       CupertinoIcons.arrow_up_right,
+                      isDark,
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  '${provider.t('Net Debt')}: ${format.format(netDebt)}',
+                  style: const TextStyle(color: Colors.grey, fontSize: 13),
+                ),
+                if (overdueCount > 0) ...[
+                  const SizedBox(height: 10),
+                  _pill(
+                    provider.tf('{count} overdue', {'count': '$overdueCount'}),
+                    CupertinoColors.systemOrange,
+                    CupertinoIcons.exclamationmark_triangle_fill,
+                  ),
+                ],
               ],
             ).animate().fade().slideY(begin: -0.1, end: 0),
           ),
@@ -489,13 +553,56 @@ class _DebtsScreenState extends State<DebtsScreen> {
             ),
           ),
         ),
+        if (_mode == _Mode.active && itemCount > 0)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(28, 0, 28, 4),
+              child: Text(
+                provider.t('Swipe right to record a payment, left to delete'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ),
+          ),
         if (itemCount == 0)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(
-              child: Text(
-                provider.t('No debts here yet.'),
-                style: const TextStyle(color: Colors.grey),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    CupertinoIcons.person_2_fill,
+                    size: 48,
+                    color: Colors.grey,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    provider.t('No debts here yet.'),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (_mode == _Mode.active) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      provider.t(
+                        'Lent or borrowed money? Add it here so you never forget.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () =>
+                          showAddDebtBottomSheet(context, provider),
+                      icon: const Icon(CupertinoIcons.add),
+                      label: Text(provider.t('Add Debt')),
+                    ),
+                  ],
+                ],
               ),
             ),
           )
