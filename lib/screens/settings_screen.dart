@@ -616,6 +616,14 @@ class SettingsScreen extends StatelessWidget {
               ],
               const Divider(height: 0, indent: 56),
               _buildSwitchTile(
+                icon: CupertinoIcons.square_grid_2x2_fill,
+                iconColor: Colors.teal,
+                title: provider.t('Simple view'),
+                value: provider.simpleMode,
+                onChanged: provider.setSimpleMode,
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildSwitchTile(
                 icon: CupertinoIcons.eye_slash_fill,
                 iconColor: Colors.deepPurple,
                 title: provider.t('Privacy Mode'),

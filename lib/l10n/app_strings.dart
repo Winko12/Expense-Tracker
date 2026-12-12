@@ -15,6 +15,39 @@ class AppStrings {
 
   static const Map<String, String> _my = {
     'Dashboard': 'ပင်မစာမျက်နှာ',
+    'Try next': 'နောက်တစ်ဆင့် စမ်းကြည့်ပါ',
+    'Show everything': 'အားလုံးကို ပြပါ',
+    'Switch to simple view': 'ရိုးရှင်းသောမြင်ကွင်းသို့ ပြောင်းပါ',
+    'Simple view': 'ရိုးရှင်းသောမြင်ကွင်း',
+    'How do you want to use it?': 'ဘယ်လို အသုံးပြုချင်ပါသလဲ?',
+    'You can change this any time in Settings.':
+        'ဆက်တင်တွင် အချိန်မရွေး ပြောင်းနိုင်ပါသည်။',
+    'Simple': 'ရိုးရှင်း',
+    'Full': 'အပြည့်အစုံ',
+    'Record your spending and see how much you can spend today.':
+        'သုံးစွဲမှုကို မှတ်တမ်းတင်ပြီး ယနေ့ ဘယ်လောက်သုံးနိုင်လဲ ကြည့်ပါ။',
+    'Also budgets, goals, debts, wallets and reports on Home.': 'ပင်မစာမျက်နှာတွင် ဘတ်ဂျက်၊ ရည်မှန်းချက်၊ အကြွေး၊ ပိုက်ဆံအိတ်နှင့် အစီရင်ခံစာများပါ ပါဝင်မည်။',
+    '{amount} left for {days} days': '{days} ရက်အတွက် {amount} ကျန်သည်',
+    'You have spent more than you had this month':
+        'ဒီလ ရှိသည်ထက် ပိုသုံးထားပါသည်',
+    'Where your money goes': 'သင့်ငွေ ဘယ်ကိုရောက်သွားလဲ',
+    'Income this month': 'ဒီလဝင်ငွေ',
+    'Left over from last month': 'ပြီးခဲ့သောလမှ ကျန်ငွေ',
+    'Overspent last month': 'ပြီးခဲ့သောလ ပိုသုံးထားသည်',
+    'Saved for you': 'သင့်အတွက် စုထားငွေ',
+    'Still free to spend': 'ဆက်သုံးနိုင်သည့်ငွေ',
+    'Plan your money': 'ငွေစီမံရန်',
+    'Limit spending in each category':
+        'အမျိုးအစားတစ်ခုချင်းစီ၏ သုံးစွဲမှုကို ကန့်သတ်ပါ',
+    'Save for what you want': 'လိုချင်တာအတွက် စုဆောင်းပါ',
+    'Bills and income that repeat': 'ထပ်ခါထပ်ခါ ဖြစ်သော ဘီလ်နှင့် ဝင်ငွေ',
+    'Budget settings': 'ဘတ်ဂျက် ချိန်ညှိချက်များ',
+    'Money you set aside first. It is not counted in what you can spend.':
+        'အရင်ဆုံး ဖယ်ထားသော ငွေ။ သုံးနိုင်သောငွေထဲ မပါပါ။',
+    'The day your month starts, for example payday':
+        'သင့်လ စတင်သည့်ရက် (ဥပမာ လစာရက်)',
+    'How many days your budget lasts ({days} days left)':
+        'ဘတ်ဂျက်ကာလ ဘယ်နှရက်ရှိလဲ (ကျန် {days} ရက်)',
     'You can spend today': 'ယနေ့ သုံးနိုင်သည့် ပမာဏ',
     '{percent}% of this month\'s money used':
         'ဒီလငွေရဲ့ {percent}% သုံးပြီးပါပြီ',

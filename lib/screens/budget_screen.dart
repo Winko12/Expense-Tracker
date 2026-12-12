@@ -1,13 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
-import '../services/pdf_service.dart'; // Extracted!
-import '../widgets/budget/budget_components.dart'; // Extracted!
+import '../services/pdf_service.dart';
 import '../logic/money.dart';
+import '../widgets/budget/budget_components.dart';
+import '../widgets/home/dashboard_cards.dart';
+import 'category_budgets_screen.dart';
+import 'goals_screen.dart';
+import 'recurring_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -44,7 +47,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
-
     final format = provider.moneyFormat;
 
     return SingleChildScrollView(
@@ -52,354 +54,56 @@ class _BudgetScreenState extends State<BudgetScreen> {
         top: MediaQuery.of(context).padding.top + 20,
         left: 16,
         right: 16,
-        bottom: 20,
+        bottom: 110,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. EXTRACTED UI COMPONENT
+          // 1. One number: what can I spend per day?
           DailyAllowanceCard(provider: provider),
 
-          const SizedBox(height: 35),
+          // 2. Where the money goes (replaces the 10-line "math" list)
+          SectionHeader(title: provider.t('Where your money goes')),
+          _buildMoneySplit(provider, format),
 
-          // 2. SAVINGS INPUT
-          Padding(
-            padding: const EdgeInsets.only(left: 8, bottom: 8),
-            child: Text(
-              provider.t('Savings Goal').toUpperCase(),
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ).animate().fade(delay: 100.ms),
-
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF1C1C1E)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              children: [
-                CupertinoSlidingSegmentedControl<bool>(
-                  groupValue: provider.isSavingsPercentage,
-                  children: {
-                    true: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(provider.t('Percentage')),
-                    ),
-                    false: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(provider.t('Amount')),
-                    ),
-                  },
-                  onValueChanged: (val) {
-                    provider.updateSavings(
-                      parseAmount(_savingsController.text) ?? 0,
-                      val!,
-                    );
-                  },
-                ),
-                const SizedBox(width: 15),
-                Expanded(
-                  child: CupertinoTextField(
-                    controller: _savingsController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    placeholder: '0',
-                    textAlign: TextAlign.right,
-                    prefix: Padding(
-                      padding: const EdgeInsets.only(left: 8.0),
-                      child: Text(
-                        provider.isSavingsPercentage
-                            ? '%'
-                            : provider.currencySymbol,
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                    onChanged: (val) => provider.updateSavings(
-                      parseAmount(val) ?? 0,
-                      provider.isSavingsPercentage,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ).animate().fade(delay: 150.ms).slideY(begin: 0.1, end: 0),
-
-          const SizedBox(height: 35),
-
-          // 3. MATH BREAKDOWN USING EXTRACTED WIDGETS
-          Padding(
-            padding: const EdgeInsets.only(left: 8, bottom: 8),
-            child: Text(
-              provider.t('This Month').toUpperCase(),
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ).animate().fade(delay: 200.ms),
-
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF1C1C1E)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
+          // 3. The other planning tools, so people can find them
+          SectionHeader(title: provider.t('Plan your money')),
+          DashCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
-                MathRow(
-                  title: provider.t('Income'),
-                  value: format.format(provider.realCurrentMonthIncome),
-                  icon: CupertinoIcons.arrow_down_left_circle_fill,
-                  iconColor: Colors.green,
+                _navRow(
+                  CupertinoIcons.chart_bar_alt_fill,
+                  Colors.blue,
+                  provider.t('Category Budgets'),
+                  provider.t('Limit spending in each category'),
+                  () => _open(const CategoryBudgetsScreen()),
                 ),
-                const Divider(height: 0, indent: 56),
-                if (provider.realRollover != 0) ...[
-                  MathRow(
-                    title: provider.t('Rollover Balance'),
-                    value: format.format(provider.realRollover),
-                    icon: CupertinoIcons.arrow_turn_down_right,
-                    iconColor: Colors.indigo,
-                  ),
-                  const Divider(height: 0, indent: 56),
-                ],
-                if (provider.realRollover != 0) ...[
-                  MathRow(
-                    title: provider.t('Total Available'),
-                    value: format.format(provider.totalAvailableFunds),
-                    icon: CupertinoIcons.sum,
-                    iconColor: Colors.blueGrey,
-                  ),
-                  const Divider(height: 0, indent: 56),
-                ],
-                MathRow(
-                  title: provider.t('Locked Savings'),
-                  value: '- ${format.format(provider.lockedSavings)}',
-                  icon: CupertinoIcons.lock_fill,
-                  iconColor: Colors.blue,
+                const Divider(height: 0, indent: 70),
+                _navRow(
+                  CupertinoIcons.flag_fill,
+                  Colors.orange,
+                  provider.t('Savings Goals'),
+                  provider.t('Save for what you want'),
+                  () => _open(const GoalsScreen()),
                 ),
-                const Divider(height: 0, indent: 56),
-                MathRow(
-                  title: provider.t('Spendable Income'),
-                  value: format.format(provider.spendableIncome),
-                  icon: CupertinoIcons.money_dollar_circle,
-                  iconColor: Colors.orange,
+                const Divider(height: 0, indent: 70),
+                _navRow(
+                  CupertinoIcons.repeat,
+                  Colors.purple,
+                  provider.t('Recurring'),
+                  provider.t('Bills and income that repeat'),
+                  () => _open(const RecurringScreen()),
                 ),
-                const Divider(height: 0, indent: 56),
-                MathRow(
-                  title: provider.t('Expense'),
-                  value: '- ${format.format(provider.realCurrentMonthExpense)}',
-                  icon: CupertinoIcons.arrow_up_right_circle_fill,
-                  iconColor: Colors.red,
-                ),
-                const Divider(height: 0, indent: 56),
-                MathRow(
-                  title: provider.t('Remaining Balance'),
-                  value: format.format(provider.realRemainingBalance),
-                  icon: CupertinoIcons.checkmark_seal_fill,
-                  iconColor: Colors.teal,
-                ),
-                const Divider(height: 0, indent: 56),
-                MathRow(
-                  title: provider.t('Today Spent'),
-                  value: format.format(provider.todayExpense),
-                  icon: CupertinoIcons.cart_fill,
-                  iconColor: Colors.pink,
-                ),
-                const Divider(height: 0, indent: 56),
-
-                // 1. CYCLE START DATE (Tap to pick)
-                GestureDetector(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: provider.budgetStartDate,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2050),
-                    );
-                    if (picked != null) {
-                      provider.updateBudgetCycle(startDate: picked);
-                    }
-                  },
-                  child: ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.blueAccent.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.calendar,
-                        color: Colors.blueAccent,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(
-                      provider.t('Start Date'),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 16,
-                      ),
-                    ),
-                    trailing: Text(
-                      DateFormat('MMM dd, yyyy')
-                          .format(provider.budgetStartDate),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.blue,
-                      ),
-                    ),
-                  ),
-                ),
-                const Divider(height: 0, indent: 56),
-
-                // 2. CYCLE LENGTH (Type total days, e.g. 30)
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.purple.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.arrow_right_arrow_left,
-                      color: Colors.purple,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    provider.t('Cycle Length'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 16,
-                    ),
-                  ),
-                  trailing: SizedBox(
-                    width: 70,
-                    child: CupertinoTextField(
-                      controller: _daysController,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.right,
-                      placeholder: '30',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                      ),
-                      onChanged: (val) {
-                        int? days = int.tryParse(val);
-                        if (days != null && days > 0) {
-                          provider.updateBudgetCycle(durationDays: days);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                const Divider(height: 0, indent: 56),
-
-                // 3. DAYS LEFT (Automatically counts down to 0!)
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.timer,
-                      color: Colors.orange,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    provider.t('Days Left'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 16,
-                    ),
-                  ),
-                  trailing: Text(
-                    '${provider.effectiveRemainingDays}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.orange,
-                    ),
-                  ),
-                ),
-
-                // EDITABLE REMAINING DAYS
-                // ListTile(
-                //   leading: Container(
-                //     padding: const EdgeInsets.all(6),
-                //     decoration: BoxDecoration(
-                //       color: Colors.purple.withOpacity(0.15),
-                //       borderRadius: BorderRadius.circular(8),
-                //     ),
-                //     child: const Icon(
-                //       CupertinoIcons.calendar,
-                //       color: Colors.purple,
-                //       size: 20,
-                //     ),
-                //   ),
-                //   title: Text(
-                //     provider.t('Remaining Days'),
-                //     style: const TextStyle(
-                //       fontWeight: FontWeight.w500,
-                //       fontSize: 16,
-                //     ),
-                //   ),
-                //   trailing: SizedBox(
-                //     width: 70,
-                //     child: CupertinoTextField(
-                //       controller: _daysController,
-                //       keyboardType: TextInputType.number,
-                //       textAlign: TextAlign.right,
-                //       placeholder: '${provider.effectiveRemainingDays}',
-                //       style: const TextStyle(
-                //         fontSize: 16,
-                //         fontWeight: FontWeight.bold,
-                //         color: Colors.grey,
-                //       ),
-                //       onChanged: (val) {
-                //         if (val.isEmpty) {
-                //           provider.updateCustomRemainingDays(null);
-                //         } else {
-                //           int? days = int.tryParse(val);
-                //           if (days != null && days > 31) {
-                //             days = 31;
-                //             _daysController.text = '31';
-                //             _daysController.selection =
-                //                 TextSelection.fromPosition(
-                //                   const TextPosition(offset: 2),
-                //                 );
-                //           }
-                //           provider.updateCustomRemainingDays(days);
-                //         }
-                //       },
-                //     ),
-                //   ),
-                // ),
               ],
             ),
-          ).animate().fade(delay: 300.ms).slideY(begin: 0.1, end: 0),
+          ),
 
-          const SizedBox(height: 30),
+          // 4. Settings (rarely changed)
+          SectionHeader(title: provider.t('Budget settings')),
+          _buildSettings(provider),
 
-          // 4. EXPORT USING SERVICE
+          const SizedBox(height: 24),
           ElevatedButton.icon(
             onPressed: () => PdfService.exportBudgetReport(provider),
             icon: const Icon(CupertinoIcons.doc_text_fill),
@@ -415,9 +119,326 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
-          ).animate().fade(delay: 400.ms).slideY(begin: 0.1, end: 0),
+          ),
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 20),
+  void _open(Widget screen) {
+    Navigator.push(context, CupertinoPageRoute<void>(builder: (_) => screen));
+  }
+
+  // ---------------------------------------------------------------
+  // "Where your money goes": one bar + three plain lines
+  // ---------------------------------------------------------------
+  Widget _buildMoneySplit(ExpenseProvider provider, dynamic format) {
+    final income = provider.realCurrentMonthIncome;
+    final carried = provider.realRollover;
+    final saved = provider.lockedSavings;
+    final spent = provider.realCurrentMonthExpense;
+    final free = provider.realRemainingBalance > 0
+        ? provider.realRemainingBalance
+        : 0.0;
+    final total = saved + spent + free;
+
+    Widget segment(double value, Color color) {
+      final flex = total <= 0 ? 0 : (value / total * 1000).round();
+      if (flex <= 0) return const SizedBox.shrink();
+      return Expanded(
+        flex: flex,
+        child: Container(color: color),
+      );
+    }
+
+    return DashCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _line(
+            provider.t('Income this month'),
+            format.format(income),
+            null,
+            bold: true,
+          ),
+          if (carried != 0) ...[
+            const SizedBox(height: 8),
+            _line(
+              provider.t(
+                carried > 0
+                    ? 'Left over from last month'
+                    : 'Overspent last month',
+              ),
+              format.format(carried),
+              carried > 0 ? Colors.green : Colors.red,
+            ),
+          ],
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 14,
+              child: total <= 0
+                  ? Container(color: Colors.grey.withOpacity(0.25))
+                  : Row(
+                      children: [
+                        segment(saved, Colors.blue),
+                        segment(spent, Colors.redAccent),
+                        segment(free, Colors.green),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _legend(
+            Colors.blue,
+            provider.t('Saved for you'),
+            format.format(saved),
+          ),
+          const SizedBox(height: 10),
+          _legend(Colors.redAccent, provider.t('Spent'), format.format(spent)),
+          const SizedBox(height: 10),
+          _legend(
+            Colors.green,
+            provider.t('Still free to spend'),
+            format.format(provider.realRemainingBalance),
+          ),
+          const Divider(height: 28),
+          _line(
+            provider.t('Today Spent'),
+            format.format(provider.todayExpense),
+            null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _line(String label, String value, Color? color, {bool bold = false}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _legend(Color color, String label, String value) {
+    return Row(
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+
+  Widget _navRow(
+    IconData icon,
+    Color color,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    return ListTile(
+      onTap: onTap,
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: color, size: 22),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+      ),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 13)),
+      trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // Settings: savings rule, cycle start, cycle length
+  // ---------------------------------------------------------------
+  Widget _buildSettings(ExpenseProvider provider) {
+    return DashCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            provider.t('Savings Goal'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            provider.t(
+              'Money you set aside first. It is not counted in what you can spend.',
+            ),
+            style: const TextStyle(fontSize: 13, color: Colors.grey),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              CupertinoSlidingSegmentedControl<bool>(
+                groupValue: provider.isSavingsPercentage,
+                children: {
+                  true: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(provider.t('Percentage')),
+                  ),
+                  false: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(provider.t('Amount')),
+                  ),
+                },
+                onValueChanged: (val) {
+                  provider.updateSavings(
+                    parseAmount(_savingsController.text) ?? 0,
+                    val!,
+                  );
+                },
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: CupertinoTextField(
+                  controller: _savingsController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  placeholder: '0',
+                  textAlign: TextAlign.right,
+                  prefix: Padding(
+                    padding: const EdgeInsets.only(left: 8.0),
+                    child: Text(
+                      provider.isSavingsPercentage
+                          ? '%'
+                          : provider.currencySymbol,
+                      style: const TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  ),
+                  onChanged: (val) => provider.updateSavings(
+                    parseAmount(val) ?? 0,
+                    provider.isSavingsPercentage,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 32),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      provider.t('Start Date'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      provider.t(
+                        'The day your month starts, for example payday',
+                      ),
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: provider.budgetStartDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2050),
+                  );
+                  if (picked != null) {
+                    provider.updateBudgetCycle(startDate: picked);
+                  }
+                },
+                child: Text(
+                  DateFormat('MMM dd, yyyy').format(provider.budgetStartDate),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 32),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      provider.t('Cycle Length'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      provider.tf(
+                        'How many days your budget lasts ({days} days left)',
+                        {'days': '${provider.effectiveRemainingDays}'},
+                      ),
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 70,
+                child: CupertinoTextField(
+                  controller: _daysController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.right,
+                  placeholder: '30',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  onChanged: (val) {
+                    final days = int.tryParse(val);
+                    if (days != null && days > 0) {
+                      provider.updateBudgetCycle(durationDays: days);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

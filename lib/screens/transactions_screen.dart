@@ -115,12 +115,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      if (index == provider.paginatedTransactions.length) {
+                      if (index == provider.paginatedTransactions.length)
                         return const Padding(
                           padding: EdgeInsets.all(20.0),
                           child: Center(child: CupertinoActivityIndicator()),
                         );
-                      }
                       return TransactionTile(
                         tx: provider.paginatedTransactions[index],
                         provider: provider,

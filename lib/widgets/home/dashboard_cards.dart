@@ -6,6 +6,7 @@ import '../../screens/add_transaction_screen.dart';
 import '../../screens/category_budgets_screen.dart';
 import '../../screens/goals_screen.dart';
 import '../../screens/main_screen.dart';
+import '../../screens/recurring_screen.dart';
 import '../../screens/templates_screen.dart';
 import '../common/transfer_bottom_sheet.dart';
 
@@ -265,7 +266,12 @@ class SafeToSpendCard extends StatelessWidget {
 // =====================================================================
 class QuickActionsRow extends StatelessWidget {
   final ExpenseProvider provider;
-  const QuickActionsRow({super.key, required this.provider});
+  final bool showTemplates;
+  const QuickActionsRow({
+    super.key,
+    required this.provider,
+    this.showTemplates = true,
+  });
 
   void _open(BuildContext context, Widget screen) {
     Navigator.push(
@@ -305,16 +311,17 @@ class QuickActionsRow extends StatelessWidget {
           _blue,
           () => showTransferBottomSheet(context, provider),
         ),
-        _action(
-          context,
-          CupertinoIcons.square_on_square,
-          provider.t('Templates'),
-          _orange,
-          () => Navigator.push(
+        if (showTemplates)
+          _action(
             context,
-            CupertinoPageRoute<void>(builder: (_) => const TemplatesScreen()),
+            CupertinoIcons.square_on_square,
+            provider.t('Templates'),
+            _orange,
+            () => Navigator.push(
+              context,
+              CupertinoPageRoute<void>(builder: (_) => const TemplatesScreen()),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -761,6 +768,91 @@ class DebtsSnapshotCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// =====================================================================
+// 8. "TRY NEXT" (simple mode): one gentle suggestion at a time
+// =====================================================================
+class TryNextCard extends StatelessWidget {
+  final ExpenseProvider provider;
+  const TryNextCard({super.key, required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    IconData icon;
+    Color color;
+    String title;
+    String body;
+    Widget screen;
+
+    if (provider.categoryBudgets.isEmpty) {
+      icon = CupertinoIcons.chart_bar_alt_fill;
+      color = _blue;
+      title = provider.t('Category Budgets');
+      body = provider.t('Set a limit for each category to see warnings');
+      screen = const CategoryBudgetsScreen();
+    } else if (provider.goals.isEmpty) {
+      icon = CupertinoIcons.flag_fill;
+      color = _orange;
+      title = provider.t('Goals');
+      body = provider.t('Save for something you want. Add a goal');
+      screen = const GoalsScreen();
+    } else if (provider.recurringItems.isEmpty) {
+      icon = CupertinoIcons.repeat;
+      color = const Color(0xFFAF52DE);
+      title = provider.t('Recurring');
+      body = provider.t('Bills and income that repeat');
+      screen = const RecurringScreen();
+    } else {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title: provider.t('Try next')),
+        DashCard(
+          onTap: () => Navigator.push(
+            context,
+            CupertinoPageRoute<void>(builder: (_) => screen),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      body,
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(CupertinoIcons.chevron_right, size: 16),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -116,6 +116,7 @@ class ExpenseProvider extends ChangeNotifier {
   bool _reminderEnabled = false;
   bool _appLockEnabled = false;
   bool _onboardingDone = true;
+  bool _simpleMode = false;
   bool _privacyMode = false;
   bool _screenSecure = false;
   int _autoLockSeconds = 30;
@@ -135,6 +136,10 @@ class ExpenseProvider extends ChangeNotifier {
   bool get reminderEnabled => _reminderEnabled;
   bool get appLockEnabled => _appLockEnabled;
   bool get onboardingDone => _onboardingDone;
+
+  /// Simple mode shows only the basics on Home. People who already had data
+  /// when this setting was added keep the full app; new people start simple.
+  bool get simpleMode => _simpleMode;
   bool get privacyMode => _privacyMode;
   bool get screenSecure => _screenSecure;
   int get autoLockSeconds => _autoLockSeconds;
@@ -170,6 +175,13 @@ class ExpenseProvider extends ChangeNotifier {
     // People who already have data never see the first-run tour.
     final onboarding = box.get('onboardingDone');
     _onboardingDone = onboarding is bool ? onboarding : _txBox.isNotEmpty;
+    final savedMode = box.get('simpleMode');
+    if (savedMode is bool) {
+      _simpleMode = savedMode;
+    } else {
+      _simpleMode = _txBox.isEmpty;
+      _settings.put('simpleMode', _simpleMode);
+    }
 
     // Stats period
     _statsFilter = StatsFilter.fromLabel(box.get('statsFilterMode') as String?);
@@ -217,6 +229,13 @@ class ExpenseProvider extends ChangeNotifier {
     loadRecurring();
     loadGoals();
     loadTemplates();
+  }
+
+  void setSimpleMode(bool value) {
+    if (_simpleMode == value) return;
+    _simpleMode = value;
+    _settings.put('simpleMode', value);
+    notifyListeners();
   }
 
   void completeOnboarding() {

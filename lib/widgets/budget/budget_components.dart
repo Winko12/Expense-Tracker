@@ -85,8 +85,8 @@ class DailyAllowanceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          ObscurableAmount(
-            amountText: format.format(provider.safeDailyLimit),
+          Text(
+            format.format(provider.safeDailyLimit),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 42,
@@ -100,6 +100,20 @@ class DailyAllowanceCard extends StatelessWidget {
             style: TextStyle(
               color: Colors.white.withOpacity(0.8),
               fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            isSafe
+                ? provider.tf('{amount} left for {days} days', {
+                    'amount': format.format(provider.realRemainingBalance),
+                    'days': '${provider.effectiveRemainingDays}',
+                  })
+                : provider.t('You have spent more than you had this month'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.9),
+              fontSize: 14,
             ),
           ),
         ],

@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import 'guide_screen.dart';
 
-/// First-run tour (3 pages). Skipped for people who already have data.
+/// First-run tour (3 pages + choosing Simple or Full). Skipped for people who already have data.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -44,7 +44,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
-    final last = _page == _pages.length - 1;
+    final total = _pages.length + 1;
+    final last = _page == _pages.length;
 
     return Scaffold(
       body: SafeArea(
@@ -69,9 +70,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Expanded(
               child: PageView.builder(
                 controller: _controller,
-                itemCount: _pages.length,
+                itemCount: total,
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) {
+                  if (i == _pages.length) return _modePage(provider);
                   final (icon, title, body) = _pages[i];
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -103,7 +105,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < _pages.length; i++)
+                for (var i = 0; i < total; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: const EdgeInsets.all(4),
@@ -152,6 +154,96 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Last page: pick Simple or Full. It can be changed later in Settings.
+  Widget _modePage(ExpenseProvider provider) {
+    Widget option({
+      required bool simple,
+      required IconData icon,
+      required String title,
+      required String body,
+    }) {
+      final selected = provider.simpleMode == simple;
+      return GestureDetector(
+        onTap: () => provider.setSimpleMode(simple),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? const Color(0xFF34C759) : Colors.grey,
+              width: selected ? 2.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 34, color: const Color(0xFF34C759)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      provider.t(title),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      provider.t(body),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                const Icon(
+                  CupertinoIcons.checkmark_circle_fill,
+                  color: Color(0xFF34C759),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            provider.t('How do you want to use it?'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            provider.t('You can change this any time in Settings.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
+          const SizedBox(height: 28),
+          option(
+            simple: true,
+            icon: CupertinoIcons.sparkles,
+            title: 'Simple',
+            body: 'Record your spending and see how much you can spend today.',
+          ),
+          const SizedBox(height: 14),
+          option(
+            simple: false,
+            icon: CupertinoIcons.square_grid_2x2_fill,
+            title: 'Full',
+            body: 'Also budgets, goals, debts, wallets and reports on Home.',
+          ),
+        ],
       ),
     );
   }

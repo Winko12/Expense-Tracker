@@ -90,22 +90,30 @@ class HomeScreen extends StatelessWidget {
                         .fade()
                         .slideY(begin: 0.04, end: 0),
                     const SizedBox(height: 20),
-                    QuickActionsRow(provider: provider),
+                    QuickActionsRow(
+                      provider: provider,
+                      showTemplates: !provider.simpleMode,
+                    ),
 
                     // ---- this month ----
                     SectionHeader(title: provider.t('This Month')),
                     MonthSummaryCard(provider: provider),
 
-                    // ---- wallets / budgets / goals / debts ----
-                    WalletsStrip(provider: provider),
-                    BudgetWatchCard(provider: provider),
-                    GoalsCard(provider: provider),
-                    DebtsSnapshotCard(provider: provider),
+                    if (provider.simpleMode)
+                      // ---- simple: one suggestion at a time ----
+                      TryNextCard(provider: provider)
+                    else ...[
+                      // ---- wallets / budgets / goals / debts ----
+                      WalletsStrip(provider: provider),
+                      BudgetWatchCard(provider: provider),
+                      GoalsCard(provider: provider),
+                      DebtsSnapshotCard(provider: provider),
 
-                    // ---- insights (net worth + plain observations) ----
-                    if (provider.transactions.isNotEmpty) ...[
-                      SectionHeader(title: provider.t('Insights')),
-                      InsightsCard(provider: provider),
+                      // ---- insights (net worth + plain observations) ----
+                      if (provider.transactions.isNotEmpty) ...[
+                        SectionHeader(title: provider.t('Insights')),
+                        InsightsCard(provider: provider),
+                      ],
                     ],
 
                     // ---- recent ----
@@ -143,6 +151,21 @@ class HomeScreen extends StatelessWidget {
                     else
                       for (final tx in recent)
                         TransactionTile(tx: tx, provider: provider),
+
+                    // ---- switch between simple and full ----
+                    Center(
+                      child: TextButton(
+                        onPressed: () =>
+                            provider.setSimpleMode(!provider.simpleMode),
+                        child: Text(
+                          provider.t(
+                            provider.simpleMode
+                                ? 'Show everything'
+                                : 'Switch to simple view',
+                          ),
+                        ),
+                      ),
+                    ),
                   ]),
                 ),
               ),
