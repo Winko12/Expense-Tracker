@@ -22,14 +22,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   bool _isSearching = false;
   final FocusNode _searchFocusNode = FocusNode();
 
+  // Saved here because a widget must not look up its ancestors in dispose().
+  late final ExpenseProvider _provider;
+
   @override
   void initState() {
     super.initState();
+    _provider = Provider.of<ExpenseProvider>(context, listen: false);
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
           _scrollController.position.maxScrollExtent - 50) {
-        final provider = Provider.of<ExpenseProvider>(context, listen: false);
-        if (provider.hasMore) provider.loadMore();
+        if (_provider.hasMore) _provider.loadMore();
       }
     });
   }
@@ -37,7 +40,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   void dispose() {
     // Leave no search / day filter behind for the next visit.
-    final provider = Provider.of<ExpenseProvider>(context, listen: false);
+    final provider = _provider;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       provider.search('');
       provider.pickDay(null);
