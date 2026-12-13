@@ -48,6 +48,12 @@ void main() async {
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+/// The font used for Burmese text. English letters and digits use 'SFPro';
+/// Burmese letters are not in SFPro, so Flutter takes them from this family.
+/// To change the font: replace the files listed under `BurmeseFont` in
+/// pubspec.yaml (or change this name and the family name there).
+const String kBurmeseFont = 'BurmeseFont';
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -70,6 +76,7 @@ class MyApp extends StatelessWidget {
         colorSchemeSeed: Colors.green,
         useMaterial3: true,
         fontFamily: 'SFPro',
+        fontFamilyFallback: const [kBurmeseFont],
         pageTransitionsTheme: _transitions,
       ),
 
@@ -79,6 +86,7 @@ class MyApp extends StatelessWidget {
         colorSchemeSeed: Colors.green,
         useMaterial3: true,
         fontFamily: 'SFPro',
+        fontFamilyFallback: const [kBurmeseFont],
         pageTransitionsTheme: _transitions,
       ),
 

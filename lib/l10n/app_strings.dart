@@ -15,6 +15,12 @@ class AppStrings {
 
   static const Map<String, String> _my = {
     'Dashboard': 'ပင်မစာမျက်နှာ',
+    'Check data health': 'ဒေတာ အခြေအနေ စစ်ဆေးရန်',
+    'Your data looks healthy ({count} transactions).':
+        'သင့်ဒေတာ ကောင်းမွန်ပါသည် (စာရင်း {count} ခု)။',
+    'Some problems were found. Export a backup first.':
+        'ပြဿနာအချို့ တွေ့ရှိပါသည်။ backup အရင်ထုတ်ထားပါ။',
+    'Duplicates: {dup}, unpaired transfers: {unp}, orphan payments: {orp}': 'ထပ်နေသော id: {dup}၊ တစ်ဖက်တည်းသော ငွေလွှဲ: {unp}၊ ပိုင်ရှင်မရှိသော ပြန်ဆပ်မှု: {orp}',
     'Trends': 'အပြောင်းအလဲများ',
     '{count} overdue': 'ကျော်လွန်နေသည် {count} ခု',
     'Swipe right to record a payment, left to delete':

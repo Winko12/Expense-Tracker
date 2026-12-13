@@ -453,4 +453,41 @@ void main() {
       expect(p.rawCategories.length, 2);
     });
   });
+
+  group('health check', () {
+    test('a normal database is healthy', () async {
+      await store.transactions.addAll([_tx('a', 1), _tx('b', 2)]);
+      final r = await store.checkHealth();
+      expect(r.sqliteOk, isTrue);
+      expect(r.isHealthy, isTrue);
+      expect(r.rowCounts['transactions'], 2);
+    });
+
+    test('finds duplicate ids', () async {
+      await store.transactions.addAll([_tx('same', 1), _tx('same', 2)]);
+      final r = await store.checkHealth();
+      expect(r.duplicateIds, 1);
+      expect(r.isHealthy, isFalse);
+    });
+
+    test('finds debt payments without a debt', () async {
+      await store.payments.add(
+        DebtPayment(
+          id: 'p',
+          debtId: 'missing',
+          amount: 5,
+          date: DateTime(2026, 1, 1),
+          paymentMethod: 'Cash',
+        ),
+      );
+      expect((await store.checkHealth()).orphanPayments, 1);
+    });
+
+    test('finds half a transfer', () async {
+      await store.transactions.add(_tx('transfer_out_9', 5));
+      expect((await store.checkHealth()).unpairedTransfers, 1);
+      await store.transactions.add(_tx('transfer_in_9', 5));
+      expect((await store.checkHealth()).unpairedTransfers, 0);
+    });
+  });
 }

@@ -175,6 +175,63 @@ class AppDatabase {
   }
 
   // -------------------------------------------------------------------
+  // Health check
+  // -------------------------------------------------------------------
+
+  /// Looks for problems in the saved data. Read-only: it never changes
+  /// anything. Duplicate ids are the reason `id` is not UNIQUE yet: if this
+  /// reports 0 on real phones for a while, a UNIQUE index can be added in a
+  /// schema upgrade.
+  Future<DatabaseReport> checkHealth() async {
+    Future<int> count(String sql) async {
+      final rows = await _db.rawQuery(sql);
+      return (rows.first.values.first as num).toInt();
+    }
+
+    final integrity = await _db.rawQuery('PRAGMA integrity_check');
+    final sqliteOk =
+        integrity.length == 1 && integrity.first.values.first == 'ok';
+
+    final counts = <String, int>{};
+    var duplicates = 0;
+    for (final spec in _specs) {
+      counts[spec.name] = await count('SELECT COUNT(*) FROM ${spec.name}');
+      duplicates += await count(
+        'SELECT COUNT(*) FROM (SELECT id FROM ${spec.name} '
+        'GROUP BY id HAVING COUNT(*) > 1)',
+      );
+    }
+
+    final orphans = await count(
+      'SELECT COUNT(*) FROM $kDebtPaymentsTable '
+      'WHERE debt_id NOT IN (SELECT id FROM $kDebtsTable)',
+    );
+
+    // transfer_out_<x> must have transfer_in_<x> and the other way round.
+    final unpaired =
+        await count(
+          "SELECT COUNT(*) FROM $kTransactionsTable o "
+          "WHERE o.id LIKE 'transfer_out_%' AND NOT EXISTS ("
+          "SELECT 1 FROM $kTransactionsTable i "
+          "WHERE i.id = 'transfer_in_' || substr(o.id, 14))",
+        ) +
+        await count(
+          "SELECT COUNT(*) FROM $kTransactionsTable i "
+          "WHERE i.id LIKE 'transfer_in_%' AND NOT EXISTS ("
+          "SELECT 1 FROM $kTransactionsTable o "
+          "WHERE o.id = 'transfer_out_' || substr(i.id, 13))",
+        );
+
+    return DatabaseReport(
+      sqliteOk: sqliteOk,
+      rowCounts: counts,
+      duplicateIds: duplicates,
+      orphanPayments: orphans,
+      unpairedTransfers: unpaired,
+    );
+  }
+
+  // -------------------------------------------------------------------
   // Writing
   // -------------------------------------------------------------------
 
@@ -223,6 +280,38 @@ class AppDatabase {
       // Keep the original error; the next start reads the file anyway.
     }
   }
+}
+
+/// Result of [AppDatabase.checkHealth].
+class DatabaseReport {
+  /// SQLite's own `PRAGMA integrity_check` said "ok".
+  final bool sqliteOk;
+
+  /// Rows per table.
+  final Map<String, int> rowCounts;
+
+  /// Number of ids that appear more than once (all record tables).
+  final int duplicateIds;
+
+  /// Debt payments whose debt no longer exists.
+  final int orphanPayments;
+
+  /// Transfers where only one side exists (this would break balances).
+  final int unpairedTransfers;
+
+  const DatabaseReport({
+    required this.sqliteOk,
+    required this.rowCounts,
+    required this.duplicateIds,
+    required this.orphanPayments,
+    required this.unpairedTransfers,
+  });
+
+  bool get isHealthy =>
+      sqliteOk &&
+      duplicateIds == 0 &&
+      orphanPayments == 0 &&
+      unpairedTransfers == 0;
 }
 
 /// One record table. Reads are synchronous (from memory), writes go to SQLite.

@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/app_database.dart';
 import '../logic/csv_import.dart';
 import '../providers/expense_provider.dart';
 import '../services/backup_codec.dart';
@@ -68,6 +69,34 @@ class SettingsScreen extends StatelessWidget {
         sharePositionOrigin: box != null
             ? box.localToGlobal(Offset.zero) & box.size
             : null,
+      ),
+    );
+  }
+
+  /// Read-only check of the saved data (see AppDatabase.checkHealth).
+  Future<void> _checkDataHealth(
+    BuildContext context,
+    ExpenseProvider provider,
+  ) async {
+    final report = await AppDatabase.instance.checkHealth();
+    if (!context.mounted) return;
+    final message = report.isHealthy
+        ? provider.tf('Your data looks healthy ({count} transactions).', {
+            'count': '${report.rowCounts['transactions'] ?? 0}',
+          })
+        : '${provider.t('Some problems were found. Export a backup first.')}\n'
+              '${provider.tf('Duplicates: {dup}, unpaired transfers: {unp}, orphan payments: {orp}', {'dup': '${report.duplicateIds}', 'unp': '${report.unpairedTransfers}', 'orp': '${report.orphanPayments}'})}';
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(provider.t('Check data health')),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(provider.t('OK')),
+          ),
+        ],
       ),
     );
   }
@@ -689,6 +718,13 @@ class SettingsScreen extends StatelessWidget {
                 iconColor: Colors.brown,
                 title: provider.t('Import CSV'),
                 onTap: () => _importCsv(context, provider),
+              ),
+              const Divider(height: 0, indent: 56),
+              _buildIOSListTile(
+                icon: CupertinoIcons.heart_fill,
+                iconColor: Colors.pink,
+                title: provider.t('Check data health'),
+                onTap: () => _checkDataHealth(context, provider),
               ),
               const Divider(height: 0, indent: 56),
               _buildIOSListTile(

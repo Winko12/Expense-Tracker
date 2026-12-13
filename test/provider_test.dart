@@ -647,4 +647,33 @@ void main() {
       expect(p.transactions.length, 1); // only the original loan is left
     },
   );
+
+  test(
+    'a new install starts in simple mode and the choice is remembered',
+    () async {
+      expect(p.simpleMode, isTrue);
+      p.setSimpleMode(false);
+      expect(p.simpleMode, isFalse);
+      await restartApp();
+      expect(_newProvider().simpleMode, isFalse);
+    },
+  );
+
+  test('people who already have data keep the full view', () async {
+    await p.addTransaction(
+      Transaction(
+        id: 'old',
+        title: 'Lunch',
+        amount: 1000,
+        date: DateTime.now(),
+        isExpense: true,
+        category: 'Food',
+        paymentMethod: 'Cash',
+      ),
+    );
+    // an older version never saved the setting
+    await store.settings.delete('simpleMode');
+    await restartApp();
+    expect(_newProvider().simpleMode, isFalse);
+  });
 }
