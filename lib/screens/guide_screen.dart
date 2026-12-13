@@ -147,36 +147,42 @@ class _GuideScreenState extends State<GuideScreen> {
                 color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: ListTile(
-                onTap: () => _open(c),
-                leading: CircleAvatar(
-                  backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                  child: Icon(
-                    guideIcon(c.icon),
-                    color: scheme.primary,
-                    size: 20,
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  onTap: () => _open(c),
+                  leading: CircleAvatar(
+                    backgroundColor: scheme.primary.withValues(alpha: 0.12),
+                    child: Icon(
+                      guideIcon(c.icon),
+                      color: scheme.primary,
+                      size: 20,
+                    ),
                   ),
+                  title: Text(
+                    c.title.of(b),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    c.summary.of(b),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: p.isGuideDone(c.id)
+                      ? const Icon(
+                          CupertinoIcons.checkmark_circle_fill,
+                          color: Color(0xFF34C759),
+                        )
+                      : (p.guidePage(c.id) > 0
+                            ? Text(
+                                '${p.guidePage(c.id) + 1}/${c.pages.length}',
+                                style: const TextStyle(color: Colors.grey),
+                              )
+                            : const Icon(
+                                CupertinoIcons.chevron_right,
+                                size: 16,
+                              )),
                 ),
-                title: Text(
-                  c.title.of(b),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  c.summary.of(b),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: p.isGuideDone(c.id)
-                    ? const Icon(
-                        CupertinoIcons.checkmark_circle_fill,
-                        color: Color(0xFF34C759),
-                      )
-                    : (p.guidePage(c.id) > 0
-                          ? Text(
-                              '${p.guidePage(c.id) + 1}/${c.pages.length}',
-                              style: const TextStyle(color: Colors.grey),
-                            )
-                          : const Icon(CupertinoIcons.chevron_right, size: 16)),
               ),
             ),
         ],

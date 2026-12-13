@@ -130,11 +130,14 @@ class _TransferFormState extends State<_TransferForm> {
             ),
           ),
           const SizedBox(height: 12),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.t('Date')),
-            trailing: Text(DateFormat('MMM dd, yyyy').format(_date)),
-            onTap: _pickDate,
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(p.t('Date')),
+              trailing: Text(DateFormat('MMM dd, yyyy').format(_date)),
+              onTap: _pickDate,
+            ),
           ),
           Text(
             p.t('Transfers are not counted as income or expense.'),

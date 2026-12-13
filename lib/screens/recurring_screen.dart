@@ -110,40 +110,43 @@ class RecurringScreen extends StatelessWidget {
                       color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: ListTile(
-                      onTap: () => _openForm(context, provider, item: item),
-                      title: Text(
-                        item.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${provider.t(item.frequency == RecurringMath.weekly ? 'Weekly' : 'Monthly')}'
-                        ' • ${item.paymentMethod}\n'
-                        '${item.isActive ? '${provider.t('Next')}: $next' : provider.t('Paused')}',
-                      ),
-                      isThreeLine: true,
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${item.isExpense ? '- ' : '+ '}${format.format(item.amount)}',
-                            style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.w600,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        onTap: () => _openForm(context, provider, item: item),
+                        title: Text(
+                          item.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          '${provider.t(item.frequency == RecurringMath.weekly ? 'Weekly' : 'Monthly')}'
+                          ' • ${item.paymentMethod}\n'
+                          '${item.isActive ? '${provider.t('Next')}: $next' : provider.t('Paused')}',
+                        ),
+                        isThreeLine: true,
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '${item.isExpense ? '- ' : '+ '}${format.format(item.amount)}',
+                              style: TextStyle(
+                                color: color,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          SizedBox(
-                            height: 28,
-                            child: Switch(
-                              value: item.isActive,
-                              onChanged: (v) {
-                                item.isActive = v;
-                                provider.updateRecurring(item);
-                              },
+                            SizedBox(
+                              height: 28,
+                              child: Switch(
+                                value: item.isActive,
+                                onChanged: (v) {
+                                  item.isActive = v;
+                                  provider.updateRecurring(item);
+                                },
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -357,11 +360,14 @@ class _RecurringFormState extends State<_RecurringForm> {
             onValueChanged: (v) =>
                 setState(() => _frequency = v ?? RecurringMath.monthly),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.t('Start Date')),
-            trailing: Text(DateFormat('MMM dd, yyyy').format(_start)),
-            onTap: _pickDate,
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(p.t('Start Date')),
+              trailing: Text(DateFormat('MMM dd, yyyy').format(_start)),
+              onTap: _pickDate,
+            ),
           ),
           if (_error != null)
             Padding(

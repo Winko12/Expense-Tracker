@@ -185,62 +185,68 @@ class CategoryBudgetsScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          ListTile(
-            onTap: () => _editLimit(context, provider, category, limit),
-            title: Text(
-              provider.t(category),
-              style: const TextStyle(fontWeight: FontWeight.w500),
-            ),
-            subtitle: limit == null
-                ? Text(
-                    '${provider.t('Spent')}: ${format.format(spent)}  •  ${provider.t('No limit')}',
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        LinearProgressIndicator(
-                          value: ratio.clamp(0.0, 1.0),
-                          color: color,
-                          minHeight: 6,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${format.format(spent)} / ${format.format(available)}'
-                          '${ratio >= 1 ? '  •  ${provider.t('Over budget')}' : ''}',
-                          style: TextStyle(
-                            color: ratio >= 1 ? color : null,
-                            fontSize: 13,
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              onTap: () => _editLimit(context, provider, category, limit),
+              title: Text(
+                provider.t(category),
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+              subtitle: limit == null
+                  ? Text(
+                      '${provider.t('Spent')}: ${format.format(spent)}  •  ${provider.t('No limit')}',
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LinearProgressIndicator(
+                            value: ratio.clamp(0.0, 1.0),
+                            color: color,
+                            minHeight: 6,
+                            borderRadius: BorderRadius.circular(3),
                           ),
-                        ),
-                        if (carry > 0)
+                          const SizedBox(height: 6),
                           Text(
-                            '${provider.t('Carried over')}: ${format.format(carry)}',
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 12,
+                            '${format.format(spent)} / ${format.format(available)}'
+                            '${ratio >= 1 ? '  •  ${provider.t('Over budget')}' : ''}',
+                            style: TextStyle(
+                              color: ratio >= 1 ? color : null,
+                              fontSize: 13,
                             ),
                           ),
-                      ],
+                          if (carry > 0)
+                            Text(
+                              '${provider.t('Carried over')}: ${format.format(carry)}',
+                              style: const TextStyle(
+                                color: Colors.grey,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-            trailing: const Icon(
-              CupertinoIcons.pencil,
-              color: Colors.grey,
-              size: 20,
+              trailing: const Icon(
+                CupertinoIcons.pencil,
+                color: Colors.grey,
+                size: 20,
+              ),
             ),
           ),
           if (limit != null)
-            SwitchListTile(
-              dense: true,
-              title: Text(
-                provider.t('Carry over unused'),
-                style: const TextStyle(fontSize: 14),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                dense: true,
+                title: Text(
+                  provider.t('Carry over unused'),
+                  style: const TextStyle(fontSize: 14),
+                ),
+                value: provider.isRollover(category),
+                onChanged: (v) => provider.setCategoryRollover(category, v),
               ),
-              value: provider.isRollover(category),
-              onChanged: (v) => provider.setCategoryRollover(category, v),
             ),
         ],
       ),

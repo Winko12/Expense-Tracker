@@ -545,14 +545,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           itemCount: options.length,
                           itemBuilder: (BuildContext context, int index) {
                             final String option = options.elementAt(index);
-                            return ListTile(
-                              leading: const Icon(
-                                CupertinoIcons.clock,
-                                color: Colors.grey,
-                                size: 18,
+                            return Material(
+                              type: MaterialType.transparency,
+                              child: ListTile(
+                                leading: const Icon(
+                                  CupertinoIcons.clock,
+                                  color: Colors.grey,
+                                  size: 18,
+                                ),
+                                title: Text(option),
+                                onTap: () => onSelected(option),
                               ),
-                              title: Text(option),
-                              onTap: () => onSelected(option),
                             );
                           },
                         ),

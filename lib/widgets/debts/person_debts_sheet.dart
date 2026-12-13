@@ -119,24 +119,27 @@ class _PersonDebts extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           for (final d in summary.debts)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              onTap: () => showDebtDetails(context, p, d),
-              leading: Icon(
-                d.isOwedToMe
-                    ? CupertinoIcons.arrow_down_left_circle_fill
-                    : CupertinoIcons.arrow_up_right_circle_fill,
-                color: d.isOwedToMe
-                    ? CupertinoColors.activeGreen
-                    : CupertinoColors.destructiveRed,
+            Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                onTap: () => showDebtDetails(context, p, d),
+                leading: Icon(
+                  d.isOwedToMe
+                      ? CupertinoIcons.arrow_down_left_circle_fill
+                      : CupertinoIcons.arrow_up_right_circle_fill,
+                  color: d.isOwedToMe
+                      ? CupertinoColors.activeGreen
+                      : CupertinoColors.destructiveRed,
+                ),
+                title: Text(format.format(p.remainingOf(d))),
+                subtitle: Text(
+                  '${DateFormat('MMM dd, yyyy').format(d.date)}'
+                  '${d.note.isNotEmpty ? ' • ${d.note}' : ''}'
+                  '${d.dueDate != null ? ' • ${dueLabel(p, d.dueDate!)}' : ''}',
+                ),
+                trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
               ),
-              title: Text(format.format(p.remainingOf(d))),
-              subtitle: Text(
-                '${DateFormat('MMM dd, yyyy').format(d.date)}'
-                '${d.note.isNotEmpty ? ' • ${d.note}' : ''}'
-                '${d.dueDate != null ? ' • ${dueLabel(p, d.dueDate!)}' : ''}',
-              ),
-              trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
             ),
         ],
       ),

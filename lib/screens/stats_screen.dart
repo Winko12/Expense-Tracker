@@ -437,20 +437,23 @@ class _StatsScreenState extends State<StatsScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Card(
                   margin: EdgeInsets.zero,
-                  child: ListTile(
-                    leading: const Icon(CupertinoIcons.doc_chart_fill),
-                    title: Text(provider.t('Reports')),
-                    subtitle: Text(
-                      provider.t('Weekly, monthly and yearly summaries'),
-                    ),
-                    trailing: const Icon(
-                      CupertinoIcons.chevron_right,
-                      size: 16,
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      CupertinoPageRoute(
-                        builder: (context) => const ReportsScreen(),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      leading: const Icon(CupertinoIcons.doc_chart_fill),
+                      title: Text(provider.t('Reports')),
+                      subtitle: Text(
+                        provider.t('Weekly, monthly and yearly summaries'),
+                      ),
+                      trailing: const Icon(
+                        CupertinoIcons.chevron_right,
+                        size: 16,
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        CupertinoPageRoute(
+                          builder: (context) => const ReportsScreen(),
+                        ),
                       ),
                     ),
                   ),

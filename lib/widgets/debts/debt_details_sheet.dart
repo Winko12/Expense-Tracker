@@ -211,37 +211,40 @@ class _DebtDetails extends StatelessWidget {
             )
           else
             for (final pay in payments)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: const Icon(CupertinoIcons.arrow_right_arrow_left),
-                title: Text(format.format(pay.amount)),
-                subtitle: Text(
-                  '${DateFormat('MMM dd, yyyy').format(pay.date)} • ${pay.paymentMethod}',
-                ),
-                trailing: IconButton(
-                  tooltip: p.t('Delete'),
-                  icon: const Icon(CupertinoIcons.delete, size: 20),
-                  onPressed: () async {
-                    final ok = await showCupertinoDialog<bool>(
-                      context: context,
-                      builder: (ctx) => CupertinoAlertDialog(
-                        title: Text(p.t('Are you sure?')),
-                        actions: [
-                          CupertinoDialogAction(
-                            child: Text(p.t('Cancel')),
-                            onPressed: () => Navigator.pop(ctx, false),
-                          ),
-                          CupertinoDialogAction(
-                            isDestructiveAction: true,
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: Text(p.t('Delete')),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (ok == true) await p.deletePayment(pay);
-                  },
+              Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: const Icon(CupertinoIcons.arrow_right_arrow_left),
+                  title: Text(format.format(pay.amount)),
+                  subtitle: Text(
+                    '${DateFormat('MMM dd, yyyy').format(pay.date)} • ${pay.paymentMethod}',
+                  ),
+                  trailing: IconButton(
+                    tooltip: p.t('Delete'),
+                    icon: const Icon(CupertinoIcons.delete, size: 20),
+                    onPressed: () async {
+                      final ok = await showCupertinoDialog<bool>(
+                        context: context,
+                        builder: (ctx) => CupertinoAlertDialog(
+                          title: Text(p.t('Are you sure?')),
+                          actions: [
+                            CupertinoDialogAction(
+                              child: Text(p.t('Cancel')),
+                              onPressed: () => Navigator.pop(ctx, false),
+                            ),
+                            CupertinoDialogAction(
+                              isDestructiveAction: true,
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: Text(p.t('Delete')),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true) await p.deletePayment(pay);
+                    },
+                  ),
                 ),
               ),
         ],

@@ -210,30 +210,38 @@ class _SplitFormState extends State<_SplitForm> {
               ),
             ],
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.t('Date')),
-            trailing: Text(dateFormat.format(_date)),
-            onTap: () => _pickDate(due: false),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.t('Due Date')),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _due == null ? p.t('No due date') : dateFormat.format(_due!),
-                ),
-                if (_due != null)
-                  IconButton(
-                    tooltip: p.t('Remove'),
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => setState(() => _due = null),
-                  ),
-              ],
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(p.t('Date')),
+              trailing: Text(dateFormat.format(_date)),
+              onTap: () => _pickDate(due: false),
             ),
-            onTap: () => _pickDate(due: true),
+          ),
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(p.t('Due Date')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _due == null
+                        ? p.t('No due date')
+                        : dateFormat.format(_due!),
+                  ),
+                  if (_due != null)
+                    IconButton(
+                      tooltip: p.t('Remove'),
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => setState(() => _due = null),
+                    ),
+                ],
+              ),
+              onTap: () => _pickDate(due: true),
+            ),
           ),
           const Divider(),
           Row(

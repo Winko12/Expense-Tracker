@@ -222,20 +222,23 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
                       : Colors.white,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: ListTile(
-                  title: Text(
-                    cat.name,
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                  trailing: const Icon(
-                    CupertinoIcons.pencil,
-                    color: Colors.grey,
-                    size: 20,
-                  ),
-                  onTap: () => _showCategoryDialog(
-                    context,
-                    provider,
-                    existingCategory: cat,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    title: Text(
+                      cat.name,
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.pencil,
+                      color: Colors.grey,
+                      size: 20,
+                    ),
+                    onTap: () => _showCategoryDialog(
+                      context,
+                      provider,
+                      existingCategory: cat,
+                    ),
                   ),
                 ),
               ),

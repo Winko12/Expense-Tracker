@@ -188,20 +188,23 @@ class WalletSettingsScreen extends StatelessWidget {
                   color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: ListTile(
-                  title: Text(
-                    walletObj.name,
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                  trailing: const Icon(
-                    CupertinoIcons.pencil,
-                    color: Colors.grey,
-                    size: 20,
-                  ),
-                  onTap: () => _showWalletDialog(
-                    context,
-                    provider,
-                    existingWallet: walletObj,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    title: Text(
+                      walletObj.name,
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    trailing: const Icon(
+                      CupertinoIcons.pencil,
+                      color: Colors.grey,
+                      size: 20,
+                    ),
+                    onTap: () => _showWalletDialog(
+                      context,
+                      provider,
+                      existingWallet: walletObj,
+                    ),
                   ),
                 ),
               ),

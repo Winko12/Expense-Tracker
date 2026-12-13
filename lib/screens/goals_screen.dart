@@ -381,26 +381,29 @@ class _GoalFormState extends State<_GoalForm> {
               prefixText: '${p.currencySymbol} ',
             ),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.t('Deadline')),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _deadline == null
-                      ? p.t('No deadline')
-                      : DateFormat('MMM dd, yyyy').format(_deadline!),
-                ),
-                if (_deadline != null)
-                  IconButton(
-                    tooltip: p.t('Remove'),
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => setState(() => _deadline = null),
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(p.t('Deadline')),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _deadline == null
+                        ? p.t('No deadline')
+                        : DateFormat('MMM dd, yyyy').format(_deadline!),
                   ),
-              ],
+                  if (_deadline != null)
+                    IconButton(
+                      tooltip: p.t('Remove'),
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => setState(() => _deadline = null),
+                    ),
+                ],
+              ),
+              onTap: _pickDeadline,
             ),
-            onTap: _pickDeadline,
           ),
           if (_error != null)
             Padding(

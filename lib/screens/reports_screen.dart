@@ -316,16 +316,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   children: [
                     _heading(p.t('Biggest expenses')),
                     for (final e in r.topExpenses)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(e.title),
-                        subtitle: Text(
-                          '${DateFormat('MMM dd').format(e.date)} • ${p.t(e.category)}',
-                        ),
-                        trailing: Text(
-                          f.format(e.amount),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(e.title),
+                          subtitle: Text(
+                            '${DateFormat('MMM dd').format(e.date)} • ${p.t(e.category)}',
+                          ),
+                          trailing: Text(
+                            f.format(e.amount),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ),
                   ],

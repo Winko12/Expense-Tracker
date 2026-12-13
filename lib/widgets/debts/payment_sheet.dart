@@ -158,11 +158,14 @@ class _PaymentFormState extends State<_PaymentForm> {
             ],
             onChanged: (v) => setState(() => _wallet = v ?? _wallet),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(p.t('Date')),
-            trailing: Text(DateFormat('MMM dd, yyyy').format(_date)),
-            onTap: _pickDate,
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(p.t('Date')),
+              trailing: Text(DateFormat('MMM dd, yyyy').format(_date)),
+              onTap: _pickDate,
+            ),
           ),
           if (_error != null)
             Padding(

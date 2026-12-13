@@ -174,23 +174,26 @@ class TemplatesScreen extends StatelessWidget {
                       color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: ListTile(
-                      onTap: () => _edit(context, provider, t),
-                      title: Text(
-                        t.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        '${provider.t(t.category)} • ${t.paymentMethod}'
-                        '${t.amount > 0 ? '  •  ${format.format(t.amount)}' : ''}',
-                      ),
-                      trailing: IconButton(
-                        tooltip: provider.t('Add Now'),
-                        icon: Icon(
-                          CupertinoIcons.add_circled_solid,
-                          color: t.isExpense ? Colors.red : Colors.green,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        onTap: () => _edit(context, provider, t),
+                        title: Text(
+                          t.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        onPressed: () => _useNow(context, provider, t),
+                        subtitle: Text(
+                          '${provider.t(t.category)} • ${t.paymentMethod}'
+                          '${t.amount > 0 ? '  •  ${format.format(t.amount)}' : ''}',
+                        ),
+                        trailing: IconButton(
+                          tooltip: provider.t('Add Now'),
+                          icon: Icon(
+                            CupertinoIcons.add_circled_solid,
+                            color: t.isExpense ? Colors.red : Colors.green,
+                          ),
+                          onPressed: () => _useNow(context, provider, t),
+                        ),
                       ),
                     ),
                   ),
