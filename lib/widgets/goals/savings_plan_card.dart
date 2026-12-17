@@ -64,21 +64,28 @@ class SavingsPlanCard extends StatelessWidget {
           ),
         ],
       );
-    } else if (planned <= 0) {
-      body = Text(
-        provider.t('Set a savings amount in Budget first'),
-        style: const TextStyle(color: Colors.grey, fontSize: 14),
-      );
     } else {
+      // Always possible to add savings: with a plan the amounts are prefilled,
+      // without one the person types them (a plan can be 0 when the budget
+      // has no money left this cycle, even though a savings amount is set).
+      final String message;
+      if (planned > 0) {
+        message = provider.tf('Plan for this month: {amount}', {
+          'amount': f.format(planned),
+        });
+      } else if (provider.savingsValue > 0) {
+        message = provider.t(
+          'There is no money left to save in this budget cycle. You can still add an amount by hand.',
+        );
+      } else {
+        message = provider.t(
+          'No savings planned. Set a savings amount in Budget, or add an amount by hand.',
+        );
+      }
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            provider.tf('Plan for this month: {amount}', {
-              'amount': f.format(planned),
-            }),
-            style: const TextStyle(fontSize: 15),
-          ),
+          Text(message, style: const TextStyle(fontSize: 15)),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
@@ -190,11 +197,11 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
 
     String? note;
     Color noteColor = Colors.grey;
-    if (total > 0 && diff > 0.005) {
+    if (plan > 0 && total > 0 && diff > 0.005) {
       note = provider.tf('{amount} is not in any goal', {
         'amount': f.format(diff),
       });
-    } else if (diff < -0.005) {
+    } else if (plan > 0 && diff < -0.005) {
       note = provider.tf('More than your plan by {amount}', {
         'amount': f.format(-diff),
       });

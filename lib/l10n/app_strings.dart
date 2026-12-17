@@ -15,6 +15,8 @@ class AppStrings {
 
   static const Map<String, String> _my = {
     'Dashboard': 'ပင်မစာမျက်နှာ',
+    'There is no money left to save in this budget cycle. You can still add an amount by hand.': 'ဒီဘတ်ဂျက်ကာလမှာ စုစရာငွေ မကျန်တော့ပါ။ ဒါပေမဲ့ ကိုယ်တိုင် ပမာဏထည့်လို့ရပါသည်။',
+    'No savings planned. Set a savings amount in Budget, or add an amount by hand.': 'စုငွေစီမံကိန်း မရှိသေးပါ။ ဘတ်ဂျက်ထဲမှာ စုငွေသတ်မှတ်ပါ၊ ဒါမှမဟုတ် ကိုယ်တိုင် ပမာဏထည့်ပါ။',
     'Daily': 'နေ့စဉ်',
     'Yearly': 'နှစ်စဉ်',
     'Every {n} days': '{n} ရက်တစ်ကြိမ်',
