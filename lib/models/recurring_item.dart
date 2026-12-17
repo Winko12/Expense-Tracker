@@ -26,9 +26,13 @@ class RecurringItem extends StoredObject {
   @HiveField(5)
   String paymentMethod;
 
-  /// 0 = weekly, 1 = monthly
+  /// Unit of the schedule: 0 = week, 1 = month, 2 = day, 3 = year.
   @HiveField(6)
   int frequency;
+
+  /// "Every N units" (1 = every week / month / ...). Not in the old Hive
+  /// data: it only exists in SQLite (schema version 2), the default is 1.
+  int intervalCount;
 
   @HiveField(7)
   DateTime startDate;
@@ -48,6 +52,7 @@ class RecurringItem extends StoredObject {
     required this.category,
     required this.paymentMethod,
     required this.frequency,
+    this.intervalCount = 1,
     required this.startDate,
     this.lastGenerated,
     this.isActive = true,
@@ -61,6 +66,7 @@ class RecurringItem extends StoredObject {
     category: category,
     paymentMethod: paymentMethod,
     frequency: frequency,
+    intervalCount: intervalCount,
     startDate: startDate,
     lastGenerated: lastGenerated,
     isActive: isActive,

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'logic/app_fonts.dart';
 import 'providers/expense_provider.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -48,12 +49,6 @@ void main() async {
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-/// The font used for Burmese text. English letters and digits use 'SFPro';
-/// Burmese letters are not in SFPro, so Flutter takes them from this family.
-/// To change the font: replace the files listed under `BurmeseFont` in
-/// pubspec.yaml (or change this name and the family name there).
-const String kBurmeseFont = 'BurmeseFont';
-
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -64,44 +59,53 @@ class MyApp extends StatelessWidget {
     },
   );
 
+  ThemeData _theme(Brightness brightness, String? english, String burmese) {
+    return ThemeData(
+      brightness: brightness,
+      colorSchemeSeed: Colors.green,
+      useMaterial3: true,
+      // English letters and digits come from the chosen font. Burmese letters
+      // are not in those fonts, so Flutter takes them from the Burmese font.
+      fontFamily: english,
+      fontFamilyFallback: [burmese],
+      pageTransitionsTheme: _transitions,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Rebuilds the whole app when the person picks another font in Settings.
+    final englishFont = AppFonts.englishById(
+      context.select<ExpenseProvider, String>((p) => p.englishFontId),
+    );
+    final burmeseFont = AppFonts.burmeseById(
+      context.select<ExpenseProvider, String>((p) => p.burmeseFontId),
+    );
+    final userScale = context.select<ExpenseProvider, double>(
+      (p) => p.fontScale,
+    );
+
     return MaterialApp(
       title: 'Expense Tracker',
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
 
-      theme: ThemeData(
-        brightness: Brightness.light,
-        colorSchemeSeed: Colors.green,
-        useMaterial3: true,
-        fontFamily: 'SFPro',
-        fontFamilyFallback: const [kBurmeseFont],
-        pageTransitionsTheme: _transitions,
-      ),
-
-      // The dark theme used to miss the font, so text changed shape in dark mode.
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        colorSchemeSeed: Colors.green,
-        useMaterial3: true,
-        fontFamily: 'SFPro',
-        fontFamilyFallback: const [kBurmeseFont],
-        pageTransitionsTheme: _transitions,
+      theme: _theme(Brightness.light, englishFont.family, burmeseFont.family!),
+      darkTheme: _theme(
+        Brightness.dark,
+        englishFont.family,
+        burmeseFont.family!,
       ),
 
       themeMode: ThemeMode.system,
 
       builder: (context, child) {
-        // Respect the phone's font size, but cap it so layouts do not break.
+        // Respect the phone's font size, add the size chosen in Settings,
+        // and cap the result so layouts do not break.
         final media = MediaQuery.of(context);
+        final scale = (media.textScaler.scale(1.0) * userScale).clamp(0.8, 1.6);
         return MediaQuery(
-          data: media.copyWith(
-            textScaler: media.textScaler.clamp(
-              minScaleFactor: 0.85,
-              maxScaleFactor: 1.4,
-            ),
-          ),
+          data: media.copyWith(textScaler: TextScaler.linear(scale.toDouble())),
           child: ScrollConfiguration(
             behavior: const MaterialScrollBehavior().copyWith(
               physics: const BouncingScrollPhysics(),

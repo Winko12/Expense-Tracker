@@ -7,6 +7,7 @@ import '../logic/goal_math.dart';
 import '../logic/money.dart';
 import '../models/goal_item.dart';
 import '../providers/expense_provider.dart';
+import '../widgets/goals/savings_plan_card.dart';
 import '../widgets/help_button.dart';
 
 /// Savings goals with progress, "add money" / "withdraw" and a monthly target.
@@ -113,168 +114,186 @@ class GoalsScreen extends StatelessWidget {
                 ),
               ),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: goals.length,
-              itemBuilder: (context, index) {
-                final goal = goals[index];
-                final progress = GoalMath.progress(
-                  goal.savedAmount,
-                  goal.targetAmount,
-                );
-                final done = progress >= 1;
-                final monthly = GoalMath.monthlyNeeded(
-                  saved: goal.savedAmount,
-                  target: goal.targetAmount,
-                  deadline: goal.deadline,
-                  now: DateTime.now(),
-                );
-                return Dismissible(
-                  key: Key(goal.id),
-                  direction: DismissDirection.endToStart,
-                  confirmDismiss: (_) async {
-                    return await showCupertinoDialog<bool>(
-                      context: context,
-                      builder: (ctx) => CupertinoAlertDialog(
-                        title: Text(provider.t('Are you sure?')),
-                        actions: [
-                          CupertinoDialogAction(
-                            child: Text(provider.t('Cancel')),
-                            onPressed: () => Navigator.pop(ctx, false),
-                          ),
-                          CupertinoDialogAction(
-                            isDestructiveAction: true,
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: Text(provider.t('Delete')),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  background: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: CupertinoColors.destructiveRed,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    child: const Icon(
-                      CupertinoIcons.trash,
-                      color: Colors.white,
-                    ),
-                  ),
-                  onDismissed: (_) => provider.deleteGoal(goal),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: SavingsPlanCard(provider: provider),
+                ),
+                Expanded(
+                  child: ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                goal.name,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
+                    itemCount: goals.length,
+                    itemBuilder: (context, index) {
+                      final goal = goals[index];
+                      final progress = GoalMath.progress(
+                        goal.savedAmount,
+                        goal.targetAmount,
+                      );
+                      final done = progress >= 1;
+                      final monthly = GoalMath.monthlyNeeded(
+                        saved: goal.savedAmount,
+                        target: goal.targetAmount,
+                        deadline: goal.deadline,
+                        now: DateTime.now(),
+                      );
+                      return Dismissible(
+                        key: Key(goal.id),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (_) async {
+                          return await showCupertinoDialog<bool>(
+                            context: context,
+                            builder: (ctx) => CupertinoAlertDialog(
+                              title: Text(provider.t('Are you sure?')),
+                              actions: [
+                                CupertinoDialogAction(
+                                  child: Text(provider.t('Cancel')),
+                                  onPressed: () => Navigator.pop(ctx, false),
                                 ),
-                              ),
-                            ),
-                            if (done)
-                              const Icon(
-                                CupertinoIcons.checkmark_seal_fill,
-                                color: Color(0xFF34C759),
-                              ),
-                            IconButton(
-                              tooltip: provider.t('Edit Goal'),
-                              icon: const Icon(
-                                CupertinoIcons.pencil,
-                                size: 20,
-                                color: Colors.grey,
-                              ),
-                              onPressed: () =>
-                                  _openForm(context, provider, goal: goal),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 8,
-                          borderRadius: BorderRadius.circular(4),
-                          color: done
-                              ? const Color(0xFF34C759)
-                              : const Color(0xFF007AFF),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${format.format(goal.savedAmount)} / ${format.format(goal.targetAmount)}'
-                          '  (${(progress * 100).toStringAsFixed(0)}%)',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        if (!done)
-                          Text(
-                            '${provider.t('Remaining')}: ${format.format(GoalMath.remaining(goal.savedAmount, goal.targetAmount))}',
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 13,
-                            ),
-                          ),
-                        if (goal.deadline != null)
-                          Text(
-                            '${provider.t('Deadline')}: ${DateFormat('MMM dd, yyyy').format(goal.deadline!)}'
-                            '${monthly != null ? '  •  ${format.format(monthly)} / ${provider.t('month')}' : ''}',
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 13,
-                            ),
-                          ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _changeAmount(
-                                  context,
-                                  provider,
-                                  goal,
-                                  add: true,
+                                CupertinoDialogAction(
+                                  isDestructiveAction: true,
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text(provider.t('Delete')),
                                 ),
-                                icon: const Icon(CupertinoIcons.add, size: 16),
-                                label: Text(provider.t('Add Money')),
-                              ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: goal.savedAmount <= 0
-                                    ? null
-                                    : () => _changeAmount(
+                          );
+                        },
+                        background: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: CupertinoColors.destructiveRed,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          child: const Icon(
+                            CupertinoIcons.trash,
+                            color: Colors.white,
+                          ),
+                        ),
+                        onDismissed: (_) => provider.deleteGoal(goal),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF1C1C1E)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      goal.name,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  if (done)
+                                    const Icon(
+                                      CupertinoIcons.checkmark_seal_fill,
+                                      color: Color(0xFF34C759),
+                                    ),
+                                  IconButton(
+                                    tooltip: provider.t('Edit Goal'),
+                                    icon: const Icon(
+                                      CupertinoIcons.pencil,
+                                      size: 20,
+                                      color: Colors.grey,
+                                    ),
+                                    onPressed: () => _openForm(
+                                      context,
+                                      provider,
+                                      goal: goal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 8,
+                                borderRadius: BorderRadius.circular(4),
+                                color: done
+                                    ? const Color(0xFF34C759)
+                                    : const Color(0xFF007AFF),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${format.format(goal.savedAmount)} / ${format.format(goal.targetAmount)}'
+                                '  (${(progress * 100).toStringAsFixed(0)}%)',
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              if (!done)
+                                Text(
+                                  '${provider.t('Remaining')}: ${format.format(GoalMath.remaining(goal.savedAmount, goal.targetAmount))}',
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              if (goal.deadline != null)
+                                Text(
+                                  '${provider.t('Deadline')}: ${DateFormat('MMM dd, yyyy').format(goal.deadline!)}'
+                                  '${monthly != null ? '  •  ${format.format(monthly)} / ${provider.t('month')}' : ''}',
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _changeAmount(
                                         context,
                                         provider,
                                         goal,
-                                        add: false,
+                                        add: true,
                                       ),
-                                icon: const Icon(
-                                  CupertinoIcons.minus,
-                                  size: 16,
-                                ),
-                                label: Text(provider.t('Withdraw')),
+                                      icon: const Icon(
+                                        CupertinoIcons.add,
+                                        size: 16,
+                                      ),
+                                      label: Text(provider.t('Add Money')),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: goal.savedAmount <= 0
+                                          ? null
+                                          : () => _changeAmount(
+                                              context,
+                                              provider,
+                                              goal,
+                                              add: false,
+                                            ),
+                                      icon: const Icon(
+                                        CupertinoIcons.minus,
+                                        size: 16,
+                                      ),
+                                      label: Text(provider.t('Withdraw')),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
+                ),
+              ],
             ),
     );
   }

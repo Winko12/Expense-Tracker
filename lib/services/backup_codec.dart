@@ -4,6 +4,7 @@ import '../models/category_item.dart';
 import '../models/debt_item.dart';
 import '../models/debt_payment.dart';
 import '../models/goal_item.dart';
+import '../logic/recurring_math.dart';
 import '../models/recurring_item.dart';
 import '../models/template_item.dart';
 import '../models/transaction.dart';
@@ -56,6 +57,7 @@ class BackupCodec {
     'budgetDurationDays',
     'categoryBudgets',
     'categoryRollover',
+    'savingsLog',
   ];
 
   static String encode(BackupData d, {DateTime? now}) {
@@ -120,6 +122,7 @@ class BackupCodec {
             'category': r.category,
             'paymentMethod': r.paymentMethod,
             'frequency': r.frequency,
+            'intervalCount': r.intervalCount,
             'startDate': r.startDate.toIso8601String(),
             'lastGenerated': r.lastGenerated?.toIso8601String(),
             'isActive': r.isActive,
@@ -249,6 +252,10 @@ class BackupCodec {
             category: _str(m, 'category'),
             paymentMethod: _str(m, 'paymentMethod'),
             frequency: _int(m, 'frequency'),
+            // older backups have no interval: that means every 1
+            intervalCount: m['intervalCount'] is int
+                ? RecurringMath.clampInterval(m['intervalCount'] as int)
+                : 1,
             startDate: _date(m, 'startDate'),
             lastGenerated: m['lastGenerated'] == null
                 ? null
@@ -297,6 +304,25 @@ class BackupCodec {
             for (final e in value.entries)
               if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
           };
+        }
+      } else if (key == 'savingsLog') {
+        // cycle -> {total, parts: {goalId: amount}}
+        if (value is Map) {
+          final log = <String, Object?>{};
+          for (final e in value.entries) {
+            final entry = e.value;
+            if (entry is! Map || entry['parts'] is! Map) continue;
+            final parts = <String, double>{
+              for (final p in (entry['parts'] as Map).entries)
+                if (p.value is num)
+                  p.key.toString(): (p.value as num).toDouble(),
+            };
+            log[e.key.toString()] = <String, Object?>{
+              'total': parts.values.fold<double>(0, (a, b) => a + b),
+              'parts': parts,
+            };
+          }
+          out[key] = log;
         }
       } else if (value is bool || value is String) {
         out[key] = value;

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/common/transaction_tile.dart';
 import '../widgets/help_button.dart';
+import '../widgets/goals/savings_plan_card.dart';
 import '../widgets/home/dashboard_cards.dart';
 import '../widgets/stats/insights_card.dart';
 import 'add_transaction_screen.dart';
@@ -104,6 +105,10 @@ class HomeScreen extends StatelessWidget {
                     // ---- this month ----
                     SectionHeader(title: provider.t('This Month')),
                     MonthSummaryCard(provider: provider),
+                    if (provider.goals.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      SavingsPlanCard(provider: provider),
+                    ],
 
                     if (provider.simpleMode)
                       // ---- simple: one suggestion at a time ----

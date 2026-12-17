@@ -609,8 +609,8 @@ const List<GuideChapter> guideChapters = [
             'ထွက်ငွေ/ဝင်ငွေ၊ ခေါင်းစဉ်၊ ပမာဏ၊ category နဲ့ ပိုက်ဆံအိတ်ကို ရွေးပါ။',
           ),
           Bi(
-            'Choose "Weekly" or "Monthly" and the start date, then "Save".',
-            '"အပတ်စဉ်" သို့မဟုတ် "လစဉ်" နဲ့ စတင်ရက်ကို ရွေးပြီး "သိမ်းဆည်းပါ"။',
+            'Type how often it repeats (for example 19 and Days, or 2 and Weeks), choose the start date, then "Save".',
+            'ဘယ်နှရက်/ပတ်/လ/နှစ် တစ်ကြိမ်လဲ ဂဏန်းနဲ့ ယူနစ်ကို ရွေးပါ (ဥပမာ ၁၉ နဲ့ ရက်၊ ၂ နဲ့ ပတ်)၊ စတင်ရက်ကိုရွေးပြီး "သိမ်းဆည်းပါ"။',
           ),
         ],
         tip: Bi(

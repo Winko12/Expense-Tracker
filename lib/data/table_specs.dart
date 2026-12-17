@@ -231,6 +231,7 @@ CREATE TABLE $kRecurringTable (
   category TEXT NOT NULL,
   payment_method TEXT NOT NULL,
   frequency INTEGER NOT NULL,
+  interval_count INTEGER NOT NULL DEFAULT 1,
   start_date_ms INTEGER NOT NULL,
   last_generated_ms INTEGER,
   is_active INTEGER NOT NULL DEFAULT 1
@@ -244,6 +245,7 @@ CREATE TABLE $kRecurringTable (
     'category': r.category,
     'payment_method': r.paymentMethod,
     'frequency': r.frequency,
+    'interval_count': r.intervalCount,
     'start_date_ms': _ms(r.startDate),
     'last_generated_ms': _ms(r.lastGenerated),
     'is_active': _i(r.isActive),
@@ -256,6 +258,7 @@ CREATE TABLE $kRecurringTable (
     category: r['category'] as String,
     paymentMethod: r['payment_method'] as String,
     frequency: _n(r['frequency']),
+    intervalCount: r['interval_count'] == null ? 1 : _n(r['interval_count']),
     startDate: _dt(r['start_date_ms']),
     lastGenerated: _dtOrNull(r['last_generated_ms']),
     isActive: _b(r['is_active']),

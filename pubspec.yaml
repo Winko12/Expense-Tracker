@@ -117,13 +117,49 @@ flutter:
         - asset: lib/assets/fonts/SF-Pro.ttf
         - asset: lib/assets/fonts/SF-Pro-Italic.ttf
           style: italic
-    # Burmese letters (see kBurmeseFont in lib/main.dart).
-    # Noto Sans Myanmar, SIL Open Font License.
-    - family: BurmeseFont
+    # Fonts the person can pick in Settings > Fonts (lib/logic/app_fonts.dart).
+    # All are SIL Open Font License (Noto, Padauk).
+    - family: NotoSans
       fonts:
+        - asset: lib/assets/fonts/NotoSans-Regular.ttf
+        - asset: lib/assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+    - family: MyanmarNotoSans
+      fonts:
+        - asset: lib/assets/fonts/NotoSansMyanmar-Regular.ttf
+        - asset: lib/assets/fonts/NotoSansMyanmar-Bold.ttf
+          weight: 700
+    - family: MyanmarPadauk
+      fonts:
+        - asset: lib/assets/fonts/Padauk-Regular.ttf
+        - asset: lib/assets/fonts/Padauk-Bold.ttf
+          weight: 700
+    - family: MyanmarNotoSerif
+      fonts:
+        - asset: lib/assets/fonts/NotoSerifMyanmar-Regular.ttf
+        - asset: lib/assets/fonts/NotoSerifMyanmar-Bold.ttf
+          weight: 700
+    - family: MyanmarMasterpieceUni
+      fonts:
+        # - asset: lib/assets/fonts/MyanmarMasterpieceUni-Regular.ttf
         - asset: lib/assets/fonts/MasterpieceUniRound.ttf
-        # - asset: lib/assets/fonts/NotoSansMyanmar-Regular.ttf
-        # - asset: lib/assets/fonts/NotoSansMyanmar-Bold.ttf
+        # - asset: lib/assets/fonts/NotoSerifMyanmar-Bold.ttf
+          weight: 700
+    - family: DMSans
+      fonts:
+        - asset: lib/assets/fonts/DMSans-VariableFont_opsz,wght.ttf
+          weight: 700
+    - family: IBMPlexSans
+      fonts:
+        - asset: lib/assets/fonts/IBMPlexSans-VariableFont_wdth,wght.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: lib/assets/fonts/Inter-VariableFont_opsz,wght.ttf
+          weight: 700
+    - family: PlusJakartaSans
+      fonts:
+        - asset: lib/assets/fonts/PlusJakartaSans-VariableFont_wght.ttf
           weight: 700
   #   - family: Trajan Pro
   #     fonts:

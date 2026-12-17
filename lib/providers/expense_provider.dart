@@ -5,7 +5,9 @@ import '../l10n/app_strings.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/budget_math.dart';
 import '../logic/debt_math.dart';
+import '../logic/app_fonts.dart';
 import '../logic/goal_math.dart';
+import '../logic/savings_plan.dart';
 import '../logic/envelope_math.dart';
 import '../logic/insights.dart';
 import '../logic/money.dart';
@@ -117,6 +119,9 @@ class ExpenseProvider extends ChangeNotifier {
   bool _appLockEnabled = false;
   bool _onboardingDone = true;
   bool _simpleMode = false;
+  String _englishFontId = AppFonts.defaultEnglishId;
+  String _burmeseFontId = AppFonts.defaultBurmeseId;
+  double _fontScale = 1.0;
   bool _privacyMode = false;
   bool _screenSecure = false;
   int _autoLockSeconds = 30;
@@ -140,6 +145,40 @@ class ExpenseProvider extends ChangeNotifier {
   /// Simple mode shows only the basics on Home. People who already had data
   /// when this setting was added keep the full app; new people start simple.
   bool get simpleMode => _simpleMode;
+
+  // ----- fonts and text size (Settings > Fonts) -----
+  String get englishFontId => _englishFontId;
+  String get burmeseFontId => _burmeseFontId;
+  double get fontScale => _fontScale;
+
+  void setEnglishFont(String id) {
+    _englishFontId = AppFonts.englishById(id).id;
+    _settings.put('englishFontId', _englishFontId);
+    notifyListeners();
+  }
+
+  void setBurmeseFont(String id) {
+    _burmeseFontId = AppFonts.burmeseById(id).id;
+    _settings.put('burmeseFontId', _burmeseFontId);
+    notifyListeners();
+  }
+
+  void setFontScale(double value) {
+    _fontScale = AppFonts.normalizeScale(value);
+    _settings.put('fontScale', _fontScale);
+    notifyListeners();
+  }
+
+  void resetFonts() {
+    _englishFontId = AppFonts.defaultEnglishId;
+    _burmeseFontId = AppFonts.defaultBurmeseId;
+    _fontScale = 1.0;
+    _settings.put('englishFontId', _englishFontId);
+    _settings.put('burmeseFontId', _burmeseFontId);
+    _settings.put('fontScale', _fontScale);
+    notifyListeners();
+  }
+
   bool get privacyMode => _privacyMode;
   bool get screenSecure => _screenSecure;
   int get autoLockSeconds => _autoLockSeconds;
@@ -175,6 +214,11 @@ class ExpenseProvider extends ChangeNotifier {
     // People who already have data never see the first-run tour.
     final onboarding = box.get('onboardingDone');
     _onboardingDone = onboarding is bool ? onboarding : _txBox.isNotEmpty;
+    _englishFontId = AppFonts.englishById(box.get('englishFontId') as String?)
+        .id;
+    _burmeseFontId = AppFonts.burmeseById(box.get('burmeseFontId') as String?)
+        .id;
+    _fontScale = AppFonts.normalizeScale(box.get('fontScale'));
     final savedMode = box.get('simpleMode');
     if (savedMode is bool) {
       _simpleMode = savedMode;
@@ -1755,6 +1799,105 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   // ==========================================
+  // SAVINGS PLAN: the Budget's savings go into goals
+  // ==========================================
+  // Each budget cycle the person confirms "I saved this month" and chooses
+  // how much goes into each goal (a suggestion is prefilled). What was
+  // confirmed is kept in the 'savingsLog' setting, so it can be undone and
+  // is not added twice for the same cycle.
+
+  String get _savingsCycleKey => '${BudgetMath.dayKey(budgetStartDate)}';
+
+  Map<String, dynamic> get _savingsLog {
+    final raw = _settings.get('savingsLog');
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
+  /// This cycle's savings amount from the Budget page.
+  double get plannedSavings => lockedSavings;
+
+  /// Amount per goal id that was confirmed for this cycle, or null.
+  Map<String, double>? get confirmedSavings {
+    final entry = _savingsLog[_savingsCycleKey];
+    if (entry is! Map) return null;
+    final parts = entry['parts'];
+    if (parts is! Map) return null;
+    return <String, double>{
+      for (final e in parts.entries)
+        if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+    };
+  }
+
+  double get confirmedSavingsTotal =>
+      (confirmedSavings?.values ?? const <double>[]).fold<double>(
+        0,
+        (a, b) => a + b,
+      );
+
+  /// Prefilled split for the confirm sheet (the person can change it).
+  Map<String, double> suggestedSavingsSplit() => SavingsPlan.suggest(
+    budget: plannedSavings,
+    goals: [
+      for (final g in _goals)
+        SavingsGoalInfo(
+          id: g.id,
+          saved: g.savedAmount,
+          target: g.targetAmount,
+          deadline: g.deadline,
+        ),
+    ],
+    now: DateTime.now(),
+  );
+
+  /// Adds [amounts] (goal id -> money) to the goals and remembers it for this
+  /// cycle. Returns false if nothing was saved (already confirmed, or no
+  /// amount above zero for an existing goal).
+  Future<bool> confirmSavings(Map<String, double> amounts) async {
+    if (confirmedSavings != null) return false;
+    final parts = <String, double>{};
+    for (final g in _goals) {
+      final v = roundMoney(amounts[g.id] ?? 0);
+      if (v > 0) parts[g.id] = v;
+    }
+    if (parts.isEmpty) return false;
+
+    await AppDatabase.instance.batch(() async {
+      for (final g in _goals) {
+        final v = parts[g.id];
+        if (v == null) continue;
+        g.savedAmount = GoalMath.applyChange(g.savedAmount, v);
+        await g.save();
+      }
+      final log = _savingsLog;
+      log[_savingsCycleKey] = <String, Object?>{
+        'total': roundMoney(parts.values.fold<double>(0, (a, b) => a + b)),
+        'parts': parts,
+      };
+      await _settings.put('savingsLog', log);
+    });
+    loadGoals();
+    return true;
+  }
+
+  /// Takes this cycle's confirmed savings back out of the goals.
+  Future<void> undoSavingsConfirmation() async {
+    final parts = confirmedSavings;
+    if (parts == null) return;
+    await AppDatabase.instance.batch(() async {
+      for (final g in _goals) {
+        final v = parts[g.id];
+        if (v == null) continue;
+        g.savedAmount = GoalMath.applyChange(g.savedAmount, -v);
+        await g.save();
+      }
+      final log = _savingsLog;
+      log.remove(_savingsCycleKey);
+      await _settings.put('savingsLog', log);
+    });
+    loadGoals();
+  }
+
+  // ==========================================
   // RECURRING TRANSACTIONS
   // ==========================================
   List<RecurringItem> _recurring = [];
@@ -1769,8 +1912,31 @@ class ExpenseProvider extends ChangeNotifier {
   DateTime nextOccurrenceOf(RecurringItem item) => RecurringMath.nextOccurrence(
     start: item.startDate,
     frequency: item.frequency,
+    interval: item.intervalCount,
     now: DateTime.now(),
   );
+
+  /// "Weekly", "Every 19 days", "Every 3 months", ... in the app language.
+  String recurringLabel(int frequency, int interval) {
+    final n = RecurringMath.clampInterval(interval);
+    if (n == 1) {
+      return t(switch (frequency) {
+        RecurringMath.daily => 'Daily',
+        RecurringMath.weekly => 'Weekly',
+        RecurringMath.yearly => 'Yearly',
+        _ => 'Monthly',
+      });
+    }
+    return tf(
+      switch (frequency) {
+        RecurringMath.daily => 'Every {n} days',
+        RecurringMath.weekly => 'Every {n} weeks',
+        RecurringMath.yearly => 'Every {n} years',
+        _ => 'Every {n} months',
+      },
+      {'n': '$n'},
+    );
+  }
 
   Future<void> addRecurring(RecurringItem item) async {
     item.amount = roundMoney(item.amount);
@@ -1801,6 +1967,7 @@ class ExpenseProvider extends ChangeNotifier {
       final due = RecurringMath.dueDates(
         start: item.startDate,
         frequency: item.frequency,
+        interval: item.intervalCount,
         lastGenerated: item.lastGenerated,
         now: now ?? DateTime.now(),
       );

@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:csv/csv.dart';
-import 'package:expense_tracker/screens/wallet_settings_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -13,18 +12,21 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_database.dart';
+import '../guide/guide_content.dart';
+import '../logic/app_fonts.dart';
 import '../logic/csv_import.dart';
 import '../providers/expense_provider.dart';
 import '../services/backup_codec.dart';
 import '../services/backup_service.dart';
 import 'category_budgets_screen.dart';
 import 'category_settings_screen.dart';
-import '../guide/guide_content.dart';
+import 'font_settings_screen.dart';
 import 'goals_screen.dart';
 import 'guide_screen.dart';
 import 'recurring_screen.dart';
 import 'reports_screen.dart';
 import 'templates_screen.dart';
+import 'wallet_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -448,10 +450,6 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
-    final bgColor = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF1C1C1E)
-        : Colors.white;
-
     return ListView(
       // padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       padding: EdgeInsets.only(
@@ -461,311 +459,279 @@ class SettingsScreen extends StatelessWidget {
         bottom: 20,
       ),
       children: [
-        // GROUP 1: PREFERENCES
-        Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 8),
-          child: Text(
-            'PREFERENCES',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        _sectionTitle(provider.t('Appearance')),
+        _section(context,[
+          _buildIOSListTile(
+            icon: CupertinoIcons.globe,
+            iconColor: Colors.blue,
+            title: provider.t('Language'),
+            trailingText: provider.isBurmese ? 'မြန်မာ' : 'English',
+            onTap: () => provider.toggleLanguage(),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.textformat,
+            iconColor: Colors.deepOrange,
+            title: provider.t('Fonts'),
+            trailingText: AppFonts.englishById(provider.englishFontId).label,
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(
+                builder: (context) => const FontSettingsScreen(),
+              ),
             ),
           ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(12),
+          _buildIOSListTile(
+            icon: CupertinoIcons.money_dollar_circle_fill,
+            iconColor: Colors.green,
+            title: provider.t('Currency Symbol'),
+            trailingText: provider.currencySymbol,
+            onTap: () => _showCurrencyDialog(context, provider),
           ),
-          child: Column(
-            children: [
-              _buildIOSListTile(
-                icon: CupertinoIcons.globe,
-                iconColor: Colors.blue,
-                title: provider.t('Language'),
-                trailingText: provider.isBurmese ? 'မြန်မာ' : 'English',
-                onTap: () => provider.toggleLanguage(),
-              ),
-              const Divider(height: 0, indent: 56),
-
-              // NEW: Currency Editor
-              _buildIOSListTile(
-                icon: CupertinoIcons.money_dollar_circle_fill,
-                iconColor: Colors.green,
-                title: provider.t('Currency Symbol'),
-                trailingText: provider.currencySymbol,
-                onTap: () => _showCurrencyDialog(context, provider),
-              ),
-              const Divider(height: 0, indent: 56),
-
-              _buildIOSListTile(
-                icon: CupertinoIcons.square_list_fill,
-                iconColor: Colors.orange,
-                title: provider.t('Manage Categories'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(
-                    builder: (context) => const CategorySettingsScreen(),
-                  ),
-                ),
-              ),
-              // const Divider(height: 0, indent: 56),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.creditcard_fill,
-                iconColor: Colors.purple,
-                title: provider.t('Manage Wallets'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(
-                    builder: (context) => const WalletSettingsScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.chart_bar_alt_fill,
-                iconColor: Colors.redAccent,
-                title: provider.t('Category Budgets'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(
-                    builder: (context) => const CategoryBudgetsScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.book_fill,
-                iconColor: Colors.indigoAccent,
-                title: provider.t('User Guide'),
-                trailingText:
-                    '${provider.guideDoneCount}/${guideChapters.length}',
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(builder: (context) => const GuideScreen()),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.doc_chart_fill,
-                iconColor: Colors.green,
-                title: provider.t('Reports'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(
-                    builder: (context) => const ReportsScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.bell_circle_fill,
-                iconColor: Colors.orange,
-                title: provider.t('Report Reminder'),
-                trailingText: _reportReminderLabel(provider),
-                onTap: () => _pickReportReminder(context, provider),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.star_fill,
-                iconColor: Colors.amber,
-                title: provider.t('Templates'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(
-                    builder: (context) => const TemplatesScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.flag_fill,
-                iconColor: Colors.teal,
-                title: provider.t('Savings Goals'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(builder: (context) => const GoalsScreen()),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.arrow_2_circlepath,
-                iconColor: Colors.indigo,
-                title: provider.t('Recurring Transactions'),
-                onTap: () => Navigator.push(
-                  context,
-                  CupertinoPageRoute(
-                    builder: (context) => const RecurringScreen(),
-                  ),
-                ),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildSwitchTile(
-                icon: CupertinoIcons.bell_fill,
-                iconColor: Colors.pink,
-                title: provider.t('Daily Reminder'),
-                value: provider.reminderEnabled,
-                onChanged: (v) => _toggleReminder(context, provider, v),
-              ),
-              if (provider.reminderEnabled) ...[
-                const Divider(height: 0, indent: 56),
-                _buildIOSListTile(
-                  icon: CupertinoIcons.clock_fill,
-                  iconColor: Colors.blueGrey,
-                  title: provider.t('Reminder Time'),
-                  trailingText: TimeOfDay(
-                    hour: provider.reminderHour,
-                    minute: provider.reminderMinute,
-                  ).format(context),
-                  onTap: () => _pickReminderTime(context, provider),
-                ),
-              ],
-              const Divider(height: 0, indent: 56),
-              _buildSwitchTile(
-                icon: CupertinoIcons.lock_fill,
-                iconColor: Colors.grey,
-                title: provider.t('App Lock'),
-                value: provider.appLockEnabled,
-                onChanged: (v) => _toggleAppLock(context, provider, v),
-              ),
-              if (provider.appLockEnabled) ...[
-                const Divider(height: 0, indent: 56),
-                _buildIOSListTile(
-                  icon: CupertinoIcons.timer,
-                  iconColor: Colors.blueGrey,
-                  title: provider.t('Auto-lock'),
-                  trailingText: _autoLockLabel(
-                    provider,
-                    provider.autoLockSeconds,
-                  ),
-                  onTap: () => _pickAutoLock(context, provider),
-                ),
-              ],
-              const Divider(height: 0, indent: 56),
-              _buildSwitchTile(
-                icon: CupertinoIcons.square_grid_2x2_fill,
-                iconColor: Colors.teal,
-                title: provider.t('Simple view'),
-                value: provider.simpleMode,
-                onChanged: provider.setSimpleMode,
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildSwitchTile(
-                icon: CupertinoIcons.eye_slash_fill,
-                iconColor: Colors.deepPurple,
-                title: provider.t('Privacy Mode'),
-                value: provider.privacyMode,
-                onChanged: provider.setPrivacyMode,
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildSwitchTile(
-                icon: CupertinoIcons.camera_viewfinder,
-                iconColor: Colors.red,
-                title: provider.t('Block Screenshots'),
-                value: provider.screenSecure,
-                onChanged: provider.setScreenSecure,
-              ),
-            ],
+          _buildSwitchTile(
+            icon: CupertinoIcons.square_grid_2x2_fill,
+            iconColor: Colors.teal,
+            title: provider.t('Simple view'),
+            value: provider.simpleMode,
+            onChanged: provider.setSimpleMode,
           ),
-        ).animate().fade(delay: 50.ms).slideY(begin: 0.1, end: 0),
-
-        const SizedBox(height: 35),
-
-        // GROUP 2: DATA & EXPORT
-        Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 8),
-          child: Text(
-            'DATA',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        ]).animate().fade(delay: 50.ms).slideY(begin: 0.1, end: 0),
+        const SizedBox(height: 28),
+        _sectionTitle(provider.t('Money Setup')),
+        _section(context,[
+          _buildIOSListTile(
+            icon: CupertinoIcons.square_list_fill,
+            iconColor: Colors.orange,
+            title: provider.t('Manage Categories'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(
+                builder: (context) => const CategorySettingsScreen(),
+              ),
             ),
           ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              _buildIOSListTile(
-                icon: CupertinoIcons.share_up,
-                iconColor: Colors.teal,
-                title: provider.t('Export Data (CSV)'),
-                onTap: () => _exportAndShareCSV(context, provider),
+          _buildIOSListTile(
+            icon: CupertinoIcons.creditcard_fill,
+            iconColor: Colors.purple,
+            title: provider.t('Manage Wallets'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(
+                builder: (context) => const WalletSettingsScreen(),
               ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.cloud_upload_fill,
-                iconColor: Colors.blue,
-                title: provider.t('Export Backup (JSON)'),
-                onTap: () => _exportBackup(context, provider),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.cloud_download_fill,
-                iconColor: Colors.cyan,
-                title: provider.t('Restore Backup (JSON)'),
-                onTap: () => _restoreBackup(context, provider),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.doc_text_fill,
-                iconColor: Colors.brown,
-                title: provider.t('Import CSV'),
-                onTap: () => _importCsv(context, provider),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.heart_fill,
-                iconColor: Colors.pink,
-                title: provider.t('Check data health'),
-                onTap: () => _checkDataHealth(context, provider),
-              ),
-              const Divider(height: 0, indent: 56),
-              _buildIOSListTile(
-                icon: CupertinoIcons.trash_fill,
-                iconColor: CupertinoColors.destructiveRed,
-                title: provider.t('Clear All Data'),
-                isDestructive: true,
-                onTap: () => _confirmClearData(context, provider),
-              ),
-            ],
-          ),
-        ).animate().fade(delay: 150.ms).slideY(begin: 0.1, end: 0),
-
-        const SizedBox(height: 35),
-
-        // NEW: GROUP 3: CONNECT
-        Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 8),
-          child: Text(
-            'DEVELOPER',
-            style: TextStyle(
-              color: Colors.grey[600],
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
             ),
           ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(12),
+          _buildIOSListTile(
+            icon: CupertinoIcons.chart_bar_alt_fill,
+            iconColor: Colors.redAccent,
+            title: provider.t('Category Budgets'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(
+                builder: (context) => const CategoryBudgetsScreen(),
+              ),
+            ),
           ),
-          child: _buildIOSListTile(
+          _buildIOSListTile(
+            icon: CupertinoIcons.flag_fill,
+            iconColor: Colors.teal,
+            title: provider.t('Savings Goals'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(builder: (context) => const GoalsScreen()),
+            ),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.arrow_2_circlepath,
+            iconColor: Colors.indigo,
+            title: provider.t('Recurring Transactions'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(builder: (context) => const RecurringScreen()),
+            ),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.star_fill,
+            iconColor: Colors.amber,
+            title: provider.t('Templates'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(builder: (context) => const TemplatesScreen()),
+            ),
+          ),
+        ]).animate().fade(delay: 100.ms).slideY(begin: 0.1, end: 0),
+        const SizedBox(height: 28),
+        _sectionTitle(provider.t('Reports & Reminders')),
+        _section(context, [
+          _buildIOSListTile(
+            icon: CupertinoIcons.doc_chart_fill,
+            iconColor: Colors.green,
+            title: provider.t('Reports'),
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(builder: (context) => const ReportsScreen()),
+            ),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.bell_circle_fill,
+            iconColor: Colors.orange,
+            title: provider.t('Report Reminder'),
+            trailingText: _reportReminderLabel(provider),
+            onTap: () => _pickReportReminder(context, provider),
+          ),
+          _buildSwitchTile(
+            icon: CupertinoIcons.bell_fill,
+            iconColor: Colors.pink,
+            title: provider.t('Daily Reminder'),
+            value: provider.reminderEnabled,
+            onChanged: (v) => _toggleReminder(context, provider, v),
+          ),
+          if (provider.reminderEnabled)
+            _buildIOSListTile(
+              icon: CupertinoIcons.clock_fill,
+              iconColor: Colors.blueGrey,
+              title: provider.t('Reminder Time'),
+              trailingText: TimeOfDay(
+                hour: provider.reminderHour,
+                minute: provider.reminderMinute,
+              ).format(context),
+              onTap: () => _pickReminderTime(context, provider),
+            ),
+        ]).animate().fade(delay: 150.ms).slideY(begin: 0.1, end: 0),
+        const SizedBox(height: 28),
+        _sectionTitle(provider.t('Privacy & Security')),
+        _section(context, [
+          _buildSwitchTile(
+            icon: CupertinoIcons.lock_fill,
+            iconColor: Colors.grey,
+            title: provider.t('App Lock'),
+            value: provider.appLockEnabled,
+            onChanged: (v) => _toggleAppLock(context, provider, v),
+          ),
+          if (provider.appLockEnabled)
+            _buildIOSListTile(
+              icon: CupertinoIcons.timer,
+              iconColor: Colors.blueGrey,
+              title: provider.t('Auto-lock'),
+              trailingText: _autoLockLabel(provider, provider.autoLockSeconds),
+              onTap: () => _pickAutoLock(context, provider),
+            ),
+          _buildSwitchTile(
+            icon: CupertinoIcons.eye_slash_fill,
+            iconColor: Colors.deepPurple,
+            title: provider.t('Privacy Mode'),
+            value: provider.privacyMode,
+            onChanged: provider.setPrivacyMode,
+          ),
+          _buildSwitchTile(
+            icon: CupertinoIcons.camera_viewfinder,
+            iconColor: Colors.red,
+            title: provider.t('Block Screenshots'),
+            value: provider.screenSecure,
+            onChanged: provider.setScreenSecure,
+          ),
+        ]).animate().fade(delay: 200.ms).slideY(begin: 0.1, end: 0),
+        const SizedBox(height: 28),
+        _sectionTitle(provider.t('Data')),
+        _section(context, [
+          _buildIOSListTile(
+            icon: CupertinoIcons.share_up,
+            iconColor: Colors.teal,
+            title: provider.t('Export Data (CSV)'),
+            onTap: () => _exportAndShareCSV(context, provider),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.cloud_upload_fill,
+            iconColor: Colors.blue,
+            title: provider.t('Export Backup (JSON)'),
+            onTap: () => _exportBackup(context, provider),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.cloud_download_fill,
+            iconColor: Colors.cyan,
+            title: provider.t('Restore Backup (JSON)'),
+            onTap: () => _restoreBackup(context, provider),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.doc_text_fill,
+            iconColor: Colors.brown,
+            title: provider.t('Import CSV'),
+            onTap: () => _importCsv(context, provider),
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.heart_fill,
+            iconColor: Colors.pink,
+            title: provider.t('Check data health'),
+            onTap: () => _checkDataHealth(context, provider),
+          ),
+        ]).animate().fade(delay: 250.ms).slideY(begin: 0.1, end: 0),
+        const SizedBox(height: 28),
+        _sectionTitle(provider.t('Help & Support')),
+        _section(context, [
+          _buildIOSListTile(
+            icon: CupertinoIcons.book_fill,
+            iconColor: Colors.indigoAccent,
+            title: provider.t('User Guide'),
+            trailingText: '${provider.guideDoneCount}/${guideChapters.length}',
+            onTap: () => Navigator.push(
+              context,
+              CupertinoPageRoute(builder: (context) => const GuideScreen()),
+            ),
+          ),
+          _buildIOSListTile(
             icon: CupertinoIcons.paperplane_fill,
             iconColor: Colors.blueAccent,
             title: provider.t('Contact Me'),
             // trailingText: '@winko6',
             onTap: _launchTelegram,
           ),
-        ).animate().fade(delay: 250.ms).slideY(begin: 0.1, end: 0),
+        ]).animate().fade(delay: 300.ms).slideY(begin: 0.1, end: 0),
+        const SizedBox(height: 28),
+        _sectionTitle(provider.t('Danger Zone')),
+        _section(context, [
+          _buildIOSListTile(
+            icon: CupertinoIcons.trash_fill,
+            iconColor: CupertinoColors.destructiveRed,
+            title: provider.t('Clear All Data'),
+            isDestructive: true,
+            onTap: () => _confirmClearData(context, provider),
+          ),
+        ]).animate().fade(delay: 350.ms).slideY(begin: 0.1, end: 0),
       ],
+    );
+  }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, bottom: 8),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: Colors.grey[600],
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  /// A rounded group of tiles with dividers between them.
+  Widget _section(BuildContext context, List<Widget> tiles) {
+    final bgColor = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF1C1C1E)
+        : Colors.white;
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const Divider(height: 0, indent: 56),
+            tiles[i],
+          ],
+        ],
+      ),
     );
   }
 

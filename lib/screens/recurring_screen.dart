@@ -119,7 +119,7 @@ class RecurringScreen extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
-                          '${provider.t(item.frequency == RecurringMath.weekly ? 'Weekly' : 'Monthly')}'
+                          '${provider.recurringLabel(item.frequency, item.intervalCount)}'
                           ' • ${item.paymentMethod}\n'
                           '${item.isActive ? '${provider.t('Next')}: $next' : provider.t('Paused')}',
                         ),
@@ -173,6 +173,7 @@ class _RecurringFormState extends State<_RecurringForm> {
   late String _category;
   late String _wallet;
   int _frequency = RecurringMath.monthly;
+  final _intervalController = TextEditingController(text: '1');
   DateTime _start = DateTime.now();
   String? _error;
 
@@ -190,6 +191,7 @@ class _RecurringFormState extends State<_RecurringForm> {
       _category = item.category;
       _wallet = item.paymentMethod;
       _frequency = item.frequency;
+      _intervalController.text = '${item.intervalCount}';
       _start = item.startDate;
     } else {
       _category = p.expenseCategories.first;
@@ -201,6 +203,7 @@ class _RecurringFormState extends State<_RecurringForm> {
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
+    _intervalController.dispose();
     super.dispose();
   }
 
@@ -222,6 +225,13 @@ class _RecurringFormState extends State<_RecurringForm> {
     if (picked != null) setState(() => _start = picked);
   }
 
+  /// The "every N" typed by the person, or null when it is not 1..999.
+  int? get _interval {
+    final v = int.tryParse(_intervalController.text.trim());
+    if (v == null || v < 1 || v > RecurringMath.maxInterval) return null;
+    return v;
+  }
+
   Future<void> _save() async {
     final p = widget.provider;
     final title = _titleController.text.trim();
@@ -232,6 +242,13 @@ class _RecurringFormState extends State<_RecurringForm> {
     }
     if (amount == null || amount <= 0) {
       setState(() => _error = p.t('Please enter a valid amount'));
+      return;
+    }
+    final interval = _interval;
+    if (interval == null) {
+      setState(
+        () => _error = p.t('Repeat every must be a number from 1 to 999'),
+      );
       return;
     }
     final item = widget.item;
@@ -245,12 +262,14 @@ class _RecurringFormState extends State<_RecurringForm> {
           category: _category,
           paymentMethod: _wallet,
           frequency: _frequency,
+          intervalCount: interval,
           startDate: _start,
         ),
       );
     } else {
       final scheduleChanged =
           item.frequency != _frequency ||
+          item.intervalCount != interval ||
           DateUtils.dateOnly(item.startDate) != DateUtils.dateOnly(_start);
       item
         ..title = title
@@ -259,6 +278,7 @@ class _RecurringFormState extends State<_RecurringForm> {
         ..category = _category
         ..paymentMethod = _wallet
         ..frequency = _frequency
+        ..intervalCount = interval
         ..startDate = _start;
       if (scheduleChanged) {
         // A changed schedule only creates transactions from today on.
@@ -345,20 +365,45 @@ class _RecurringFormState extends State<_RecurringForm> {
             onChanged: (v) => setState(() => _wallet = v ?? _wallet),
           ),
           const SizedBox(height: 12),
+          TextField(
+            controller: _intervalController,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: p.t('Repeat every')),
+          ),
+          const SizedBox(height: 10),
           CupertinoSlidingSegmentedControl<int>(
             groupValue: _frequency,
             children: {
+              RecurringMath.daily: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(p.t('Days')),
+              ),
               RecurringMath.weekly: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(p.t('Weekly')),
+                child: Text(p.t('Weeks')),
               ),
               RecurringMath.monthly: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(p.t('Monthly')),
+                child: Text(p.t('Months')),
+              ),
+              RecurringMath.yearly: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(p.t('Years')),
               ),
             },
             onValueChanged: (v) =>
                 setState(() => _frequency = v ?? RecurringMath.monthly),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _interval == null
+                  ? ''
+                  : '${p.recurringLabel(_frequency, _interval!)}  •  '
+                        '${p.t('Next')}: ${DateFormat('MMM dd, yyyy').format(RecurringMath.nextOccurrence(start: _start, frequency: _frequency, interval: _interval!, now: DateTime.now()))}',
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
+            ),
           ),
           Material(
             type: MaterialType.transparency,

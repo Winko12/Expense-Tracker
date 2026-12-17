@@ -46,7 +46,7 @@ class AppDatabase {
 
   /// Current schema version. Raise it and add a step to [upgradeSchema]
   /// whenever a table changes.
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   static AppDatabase? _instance;
 
@@ -96,20 +96,36 @@ class AppDatabase {
 
   /// Moves an existing database to [newVersion], one version at a time.
   ///
-  /// Example for the future:
-  /// ```dart
-  /// if (oldVersion < 2) {
-  ///   await db.execute('ALTER TABLE recurring_items '
-  ///       'ADD COLUMN interval_days INTEGER');
-  /// }
-  /// ```
+  /// Add a new `if (oldVersion < N)` step for every future schema change.
   static Future<void> upgradeSchema(
     Database db,
     int oldVersion,
     int newVersion,
   ) async {
-    // Version 1 is the first SQLite schema, nothing to upgrade yet.
+    // Version 2: recurring items can repeat "every N" days / weeks / months /
+    // years. Existing rows keep their old schedule (every 1).
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE $kRecurringTable '
+        'ADD COLUMN interval_count INTEGER NOT NULL DEFAULT 1',
+      );
+    }
   }
+
+  /// The schema exactly as version 1 created it. Frozen on purpose: it is
+  /// only used by tests to prove that an old database can be upgraded.
+  static List<String> get createSchemaSqlForVersion1 => [
+    for (final spec in _specs)
+      if (spec.name == kRecurringTable)
+        spec.createSql.replaceAll(
+          '  interval_count INTEGER NOT NULL DEFAULT 1,\n',
+          '',
+        )
+      else
+        spec.createSql,
+    createSettingsSql,
+    createMetaSql,
+  ];
 
   static List<TableSpec<StoredObject>> get _specs => [
     transactionSpec,

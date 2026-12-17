@@ -7,6 +7,7 @@ import '../providers/expense_provider.dart';
 import '../services/pdf_service.dart';
 import '../logic/money.dart';
 import '../widgets/budget/budget_components.dart';
+import '../widgets/goals/savings_plan_card.dart';
 import '../widgets/home/dashboard_cards.dart';
 import 'category_budgets_screen.dart';
 import 'goals_screen.dart';
@@ -65,6 +66,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
           // 2. Where the money goes (replaces the 10-line "math" list)
           SectionHeader(title: provider.t('Where your money goes')),
           _buildMoneySplit(provider, format),
+          if (provider.goals.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SavingsPlanCard(provider: provider),
+          ],
 
           // 3. The other planning tools, so people can find them
           SectionHeader(title: provider.t('Plan your money')),
