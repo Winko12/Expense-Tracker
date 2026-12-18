@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/app_database.dart';
@@ -269,6 +271,7 @@ class ExpenseProvider extends ChangeNotifier {
     loadCategories();
     loadWallets();
     loadTransactions();
+    unawaited(repairDebtRows());
     loadDebts();
     loadRecurring();
     loadGoals();
@@ -675,9 +678,17 @@ class ExpenseProvider extends ChangeNotifier {
     isPercentage: _isSavingsPercentage,
   );
 
+  double get monthlyOther => sumMoney(
+    filteredTransactions
+        .where((tx) => tx.isTransfer)
+        .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+  );
+
   double get filteredSpendableBalance => roundMoney(
-    _calculateRollover(_selectedMonth) +
-        monthlyIncome -
+    _calculateRollover(_selectedMonth) -
+        reservedSavingsBefore(_selectedMonth) +
+        monthlyIncome +
+        monthlyOther -
         filteredLockedSavings -
         monthlyExpense,
   );
@@ -824,32 +835,47 @@ class ExpenseProvider extends ChangeNotifier {
     return d >= keys[0] && d <= keys[1];
   }
 
-  /// [income, expense] of the budget cycle (transfers excluded), one pass.
+  /// [income, expense, other] of the budget cycle, one pass. "other" is the
+  /// net of entries that move money without being income or expense (money
+  /// lent or borrowed). Wallet transfers cancel out inside it.
   List<double> get _cycleTotals => _memo<List<double>>('cycleTotals', () {
     final keys = _cycleKeys;
     var income = 0.0;
     var expense = 0.0;
+    var other = 0.0;
     for (final tx in _transactions) {
-      if (tx.isTransfer) continue;
       final d = BudgetMath.dayKey(tx.date);
       if (d < keys[0] || d > keys[1]) continue;
+      if (tx.isTransfer) {
+        other += tx.isExpense ? -tx.amount : tx.amount;
+        continue;
+      }
       if (tx.isExpense) {
         expense += tx.amount;
       } else {
         income += tx.amount;
       }
     }
-    return [roundMoney(income), roundMoney(expense)];
+    return [roundMoney(income), roundMoney(expense), roundMoney(other)];
   });
 
   double get realCurrentMonthIncome => _cycleTotals[0];
 
   double get realCurrentMonthExpense => _cycleTotals[1];
 
-  double get realRollover => _calculateRollover(budgetStartDate);
+  /// Net money lent (-) / borrowed (+) in this cycle.
+  double get realCurrentMonthOther => _cycleTotals[2];
 
-  double get totalAvailableFunds =>
-      roundMoney(realRollover + realCurrentMonthIncome);
+  /// Money carried over from before this cycle. Savings you confirmed in
+  /// earlier cycles are set aside, so they do not come back as spendable.
+  double get realRollover => roundMoney(
+    _calculateRollover(budgetStartDate) -
+        reservedSavingsBefore(budgetStartDate),
+  );
+
+  double get totalAvailableFunds => roundMoney(
+    realRollover + realCurrentMonthIncome + realCurrentMonthOther,
+  );
 
   double get todayExpense {
     final now = DateTime.now();
@@ -869,7 +895,14 @@ class ExpenseProvider extends ChangeNotifier {
 
   /// Savings are based on this cycle's income only (old money is not
   /// "taxed" again), capped by what is available.
-  double get lockedSavings => BudgetMath.lockedSavings(
+  /// Once the person confirms the savings, the confirmed amount is what is
+  /// set aside; before that it is the plan from the Budget page.
+  double get lockedSavings {
+    if (confirmedSavings != null) return roundMoney(confirmedSavingsTotal);
+    return _plannedLocked;
+  }
+
+  double get _plannedLocked => BudgetMath.lockedSavings(
     income: realCurrentMonthIncome,
     available: totalAvailableFunds,
     savingsValue: _savingsValue,
@@ -1251,6 +1284,95 @@ class ExpenseProvider extends ChangeNotifier {
     return true;
   }
 
+  /// Older versions saved lent / borrowed / paid-back rows as normal income
+  /// and expense, which inflated every report. Marks them once so they only
+  /// move wallet balances. Safe to run again (rows already marked are skipped).
+  Future<void> repairDebtRows() async {
+    final changed = <dynamic, Transaction>{};
+    for (final tx in _txBox.values) {
+      if (tx.isTransfer) continue;
+      final id = tx.id;
+      if (id.startsWith('debt_') ||
+          id.startsWith('dpay_') ||
+          id.startsWith('settle_')) {
+        tx.isTransfer = true;
+        changed[tx.key] = tx;
+      }
+    }
+    if (changed.isEmpty) return;
+    await _txBox.putAll(changed);
+    loadTransactions();
+  }
+
+  /// Real balance of a wallet today (all entries, not just up to a month).
+  double walletBalanceNow(String walletName) => sumMoney(
+    _transactions
+        .where((tx) => tx.paymentMethod == walletName)
+        .map((tx) => tx.isExpense ? -tx.amount : tx.amount),
+  );
+
+  /// Money a wallet already held before the app was used. It is dated before
+  /// everything else, so it counts as money carried over, not as income.
+  /// Calling it again changes the same entry instead of adding a second one.
+  Future<void> setOpeningBalance(WalletItem wallet, double amount) async {
+    final value = roundMoney(amount);
+    final id = 'opening_${wallet.id}';
+    final existing = _txById(id);
+    if (value == 0) {
+      if (existing != null) {
+        await existing.delete();
+        loadTransactions();
+      }
+      return;
+    }
+    var first = budgetStartDate;
+    for (final tx in _transactions) {
+      if (tx.date.isBefore(first)) first = tx.date;
+    }
+    final date = DateTime(first.year, first.month, first.day - 1);
+    if (existing != null) {
+      existing.amount = value.abs();
+      existing.isExpense = value < 0;
+      existing.date = date;
+      existing.paymentMethod = wallet.name;
+      await existing.save();
+      loadTransactions();
+      return;
+    }
+    await addTransaction(
+      Transaction(
+        id: id,
+        title: 'Opening balance',
+        amount: value.abs(),
+        date: date,
+        isExpense: value < 0,
+        category: 'Transfer',
+        paymentMethod: wallet.name,
+        isTransfer: true,
+      ),
+    );
+  }
+
+  /// Makes the app match the real money: records the difference as a
+  /// "Balance adjustment" (income if the wallet holds more than the app
+  /// thought, expense if less). Returns the difference (0 = already equal).
+  Future<double> adjustWalletBalance(WalletItem wallet, double actual) async {
+    final diff = roundMoney(roundMoney(actual) - walletBalanceNow(wallet.name));
+    if (diff == 0) return 0;
+    await addTransaction(
+      Transaction(
+        id: 'adjust_${newId()}',
+        title: 'Balance adjustment',
+        amount: diff.abs(),
+        date: DateTime.now(),
+        isExpense: diff < 0,
+        category: 'Other',
+        paymentMethod: wallet.name,
+      ),
+    );
+    return diff;
+  }
+
   /// Title shown in lists. Debt / transfer titles are stored in English and
   /// translated here, so switching language also updates old entries.
   String displayTitle(Transaction tx) {
@@ -1274,6 +1396,9 @@ class ExpenseProvider extends ChangeNotifier {
     }
     if (title.startsWith('I paid back ')) {
       return '${title.substring('I paid back '.length)} ကို ပြန်ဆပ်ခဲ့သည်';
+    }
+    if (title == 'Opening balance' || title == 'Balance adjustment') {
+      return t(title);
     }
     return title;
   }
@@ -1814,7 +1939,22 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   /// This cycle's savings amount from the Budget page.
-  double get plannedSavings => lockedSavings;
+  double get plannedSavings => _plannedLocked;
+
+  /// Savings confirmed in cycles that started before [date]. That money is
+  /// set aside for good: it is not part of what can be spent later.
+  double reservedSavingsBefore(DateTime date) {
+    final limit = BudgetMath.dayKey(date);
+    var total = 0.0;
+    for (final e in _savingsLog.entries) {
+      final key = int.tryParse(e.key);
+      final value = e.value;
+      if (key == null || key >= limit || value is! Map) continue;
+      final amount = value['total'];
+      if (amount is num) total += amount.toDouble();
+    }
+    return roundMoney(total);
+  }
 
   /// Amount per goal id that was confirmed for this cycle, or null.
   Map<String, double>? get confirmedSavings {
@@ -2140,9 +2280,12 @@ class ExpenseProvider extends ChangeNotifier {
         title: _debtTitle(debt),
         amount: debt.amount,
         date: debt.date,
-        isExpense: debt.isOwedToMe, // Lending = expense, borrowing = income
+        isExpense: debt.isOwedToMe, // money leaves (lent) / arrives (borrowed)
         category: 'Other',
         paymentMethod: debt.paymentMethod,
+        // Lending / borrowing moves money between you and another person.
+        // It changes the wallet but is not income or expense.
+        isTransfer: true,
       ),
     );
     loadDebts();
@@ -2259,6 +2402,7 @@ class ExpenseProvider extends ChangeNotifier {
         isExpense: !debt.isOwedToMe, // the opposite of the original
         category: 'Other',
         paymentMethod: payment.paymentMethod,
+        isTransfer: true, // paying a debt back is not an expense
       ),
     );
     await _refreshSettled(debt);

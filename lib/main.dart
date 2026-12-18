@@ -9,6 +9,7 @@ import 'services/notification_service.dart';
 import 'services/screen_security_service.dart';
 import 'services/security_service.dart';
 import 'widgets/app_lock_gate.dart';
+import 'widgets/common/app_toast.dart';
 import 'logic/app_fonts.dart';
 import 'widgets/quick_actions_handler.dart';
 
@@ -38,6 +39,7 @@ void main() async {
     ..loadRecurring()
     ..loadGoals()
     ..loadTemplates();
+  await provider.repairDebtRows(); // lent / borrowed money is not income
   await provider.applyRecurring();
   provider.applyScreenSecure(); // restore the screenshot block
   provider.syncAllDebtReminders(); // due-date reminders (not awaited)
@@ -69,6 +71,7 @@ class MyApp extends StatelessWidget {
       fontFamily: english,
       fontFamilyFallback: [burmese],
       pageTransitionsTheme: _transitions,
+      snackBarTheme: AppToast.theme(brightness),
     );
   }
 

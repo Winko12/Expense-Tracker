@@ -14,6 +14,7 @@ import '../services/receipt_service.dart';
 import '../models/transaction.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/common/ios_form_elements.dart'; // IMPORT EXTRACTED WIDGETS!
+import '../widgets/common/app_toast.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? existingTransaction;
@@ -99,15 +100,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ? 'Please enter a valid amount'
         : null;
     if (problem != null || enteredAmount == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(provider.t(problem ?? 'Please enter a valid amount')),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      AppToast.show(
+        ScaffoldMessenger.of(context),
+        provider.t(problem ?? 'Please enter a valid amount'),
+        isError: true,
+      );
       return;
     }
 
@@ -141,12 +138,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
     _saved = true;
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(provider.t('Transaction saved!')),
-        backgroundColor: Colors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
+    AppToast.show(
+      ScaffoldMessenger.of(context),
+      provider.t('Transaction saved!'),
     );
     Navigator.pop(context);
   }
@@ -201,8 +195,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final title = _titleController.text.trim();
     final amount = parseAmount(_amountController.text) ?? 0;
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(provider.t('Please enter a title'))),
+      AppToast.show(
+        ScaffoldMessenger.of(context),
+        provider.t('Please enter a title'),
+        isError: true,
       );
       return;
     }
@@ -218,8 +214,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(provider.t('Template saved'))));
+    AppToast.show(
+      ScaffoldMessenger.of(context),
+      provider.t('Template saved'),
+      icon: Icons.star_rounded,
+    );
   }
 
   Widget _buildTemplateChips(ExpenseProvider provider) {
@@ -366,12 +365,302 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
   }
 
+  // ---------------------------------------------------------------
+  // Small building blocks of the form
+  // ---------------------------------------------------------------
+  Color _cardColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF1C1C1E)
+      : Colors.white;
+
+  Widget _section(String label, Widget child) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: _cardColor(context),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
+
+  /// One tappable choice. The selected one uses the theme's main colour, so
+  /// changing the app colour later changes these too.
+  Widget _choice({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: scheme.primary,
+      labelStyle: TextStyle(
+        color: selected ? scheme.onPrimary : null,
+        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+      ),
+      onSelected: (_) => onTap(),
+    );
+  }
+
+  Widget _buildAmountField(ExpenseProvider provider) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: TextField(
+        controller: _amountController,
+        autofocus: widget.existingTransaction == null,
+        textAlign: TextAlign.center,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        style: const TextStyle(fontSize: 44, fontWeight: FontWeight.bold),
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          hintText: '0',
+          suffixText: provider.currencySymbol,
+          suffixStyle: const TextStyle(fontSize: 18, color: Colors.grey),
+        ),
+        onChanged: (val) {
+          setState(() {
+            _amountTouched = true;
+            _liveAmount = parseAmount(val) ?? 0.0;
+          });
+        },
+      ),
+    );
+  }
+
+  /// Under the amount: a warning when this would pass the safe daily limit,
+  /// otherwise how much is left for today after it.
+  Widget _buildLimitLine(ExpenseProvider provider) {
+    if (!_isExpense) return const SizedBox.shrink();
+    final limit = provider.safeDailyLimit;
+    if (limit <= 0) return const SizedBox.shrink();
+    var spentToday = provider.todayExpense;
+    final old = widget.existingTransaction;
+    if (old != null && old.isExpense && old.date.day == DateTime.now().day) {
+      spentToday -= old.amount;
+    }
+    final left = roundMoney(limit - spentToday - _liveAmount);
+    final over = left < 0 && _liveAmount > 0;
+    if (!over && _liveAmount <= 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (over) ...[
+            const Icon(
+              CupertinoIcons.exclamationmark_triangle_fill,
+              color: CupertinoColors.destructiveRed,
+              size: 16,
+            ),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+            child: Text(
+              over
+                  ? provider.t('Warning: Exceeds safe daily limit!')
+                  : '${provider.t('Left for today')}: '
+                        '${provider.moneyFormat.format(left)}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: over ? FontWeight.bold : FontWeight.normal,
+                color: over ? CupertinoColors.destructiveRed : Colors.grey,
+              ),
+            ),
+          ),
+        ],
+      ).animate().fade(),
+    );
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      // Imported or recurring entries can be older / newer than the default
+      // range; the picker asserts if the initial date is outside it.
+      firstDate: _selectedDate.isBefore(DateTime(2000))
+          ? _selectedDate
+          : DateTime(2000),
+      lastDate: _selectedDate.isAfter(DateTime.now())
+          ? _selectedDate
+          : DateTime.now(),
+    );
+    if (picked != null) setState(() => _selectedDate = picked);
+  }
+
+  Widget _buildDateRow(ExpenseProvider provider) {
+    final now = DateTime.now();
+    final isToday =
+        _selectedDate.year == now.year &&
+        _selectedDate.month == now.month &&
+        _selectedDate.day == now.day;
+    return GestureDetector(
+      onTap: _pickDate,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: BoxDecoration(
+          color: _cardColor(context),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(CupertinoIcons.calendar, color: Colors.grey, size: 20),
+            const SizedBox(width: 12),
+            Text(
+              '${provider.t('Date')}: '
+              '${isToday ? provider.t('Today') : DateFormat('MMM dd, yyyy').format(_selectedDate)}',
+              style: const TextStyle(fontSize: 16),
+            ),
+            const Spacer(),
+            const Icon(
+              CupertinoIcons.chevron_right,
+              color: Colors.grey,
+              size: 16,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTitleField(ExpenseProvider provider) {
+    return Autocomplete<String>(
+      optionsBuilder: (TextEditingValue textEditingValue) {
+        if (textEditingValue.text.isEmpty) {
+          return const Iterable<String>.empty();
+        }
+        // Filter past titles that match what we are typing
+        return provider.uniqueTitles.where((String option) {
+          return option.toLowerCase().contains(
+            textEditingValue.text.toLowerCase(),
+          );
+        });
+      },
+      onSelected: (String selection) {
+        _titleController.text = selection;
+        _autoFill(selection); // type, category, wallet, amount
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+        // Listen once (this builder runs on every rebuild).
+        if (!identical(_titleField, controller)) {
+          _titleField?.removeListener(_onTitleChanged);
+          _titleField = controller;
+          controller.addListener(_onTitleChanged);
+        }
+        _titleController.text = controller.text;
+
+        // If it's an existing transaction, pre-fill the autocomplete box
+        if (widget.existingTransaction != null && controller.text.isEmpty) {
+          controller.text = widget.existingTransaction!.title;
+        }
+
+        return IOSTextField(
+          controller: controller,
+          focusNode: focusNode,
+          placeholder: provider.t('Title'),
+          icon: CupertinoIcons.doc_text,
+        );
+      },
+      optionsViewBuilder: (context, onSelected, options) {
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: MediaQuery.of(context).size.width - 32,
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF2C2C2E)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final String option = options.elementAt(index);
+                  return Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      leading: const Icon(
+                        CupertinoIcons.clock,
+                        color: Colors.grey,
+                        size: 18,
+                      ),
+                      title: Text(option),
+                      onTap: () => onSelected(option),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDelete(ExpenseProvider provider) async {
+    final confirm = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(provider.t('Are you sure?')),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8.0),
+          child: Text(provider.t('This action cannot be undone.')),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            child: Text(provider.t('Cancel')),
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(provider.t('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final removed = await provider.deleteTransaction(
+      widget.existingTransaction!,
+    );
+    AppToast.show(
+      messenger,
+      provider.t('Transaction deleted'),
+      icon: Icons.delete_rounded,
+      actionLabel: provider.t('Undo'),
+      onAction: () => provider.restoreTransactions(removed),
+    );
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // final provider = Provider.of<ExpenseProvider>(context, listen: false);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final provider = Provider.of<ExpenseProvider>(context, listen: false);
-    final paymentMethods = provider.activeWallets; // NEW: Fetch live from DB!
+    final paymentMethods = provider.activeWallets;
     if (!paymentMethods.contains(_selectedPaymentMethod)) {
       _selectedPaymentMethod = paymentMethods.first;
     }
@@ -381,10 +670,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (currentCategories.isEmpty) {
       currentCategories.add('Default'); // Safety fallback
     }
-
     if (!currentCategories.contains(_selectedCategory)) {
       _selectedCategory = currentCategories.first;
     }
+    final format = provider.moneyFormat;
+    final editing = widget.existingTransaction != null;
 
     return Container(
       decoration: BoxDecoration(
@@ -397,7 +687,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ),
       ),
       child: Scaffold(
-        backgroundColor: Colors.transparent, // iOS Background Color
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -412,386 +702,181 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             ),
           ),
           title: Text(
-            widget.existingTransaction != null
+            editing
                 ? provider.t('Edit Transaction')
                 : provider.t('Add Transaction'),
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
           leading: TextButton(
-            // iOS "Cancel" button on the left
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(fontSize: 16)),
-          ),
-          leadingWidth: 80,
-          actions: [
-            // iOS "Save" button on the right
-            TextButton(
-              onPressed: _saveTransaction,
-              child: const Text(
-                'Save',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
+            child: Text(
+              provider.t('Cancel'),
+              style: const TextStyle(fontSize: 16),
             ),
-          ],
-        ),
-        body: SingleChildScrollView(
-          // padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-          padding: EdgeInsets.only(
-            top: MediaQuery.of(context).padding.top - 20,
-            left: 16.0,
-            right: 16.0,
-            bottom: 0,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // iOS Style Segmented Control
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF1C1C1E)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: CupertinoSlidingSegmentedControl<bool>(
-                  groupValue: _isExpense,
-                  children: {
-                    true: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Text(provider.t('Expense')),
-                    ),
-                    false: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Text(provider.t('Income')),
-                    ),
-                  },
-                  onValueChanged: (val) => setState(() {
-                    _isExpense = val!;
-                    _typeTouched = true;
-                  }),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Quick-add chips from saved templates
-              if (widget.existingTransaction == null &&
-                  provider.templates.isNotEmpty)
-                _buildTemplateChips(provider),
-
-              // USING OUR NEW EXTRACTED WIDGETS!
-              // NEW: SMART AUTO-COMPLETE TITLE FIELD
-              Autocomplete<String>(
-                optionsBuilder: (TextEditingValue textEditingValue) {
-                  if (textEditingValue.text.isEmpty) {
-                    return const Iterable<String>.empty();
-                  }
-                  // Filter past titles that match what we are typing
-                  return provider.uniqueTitles.where((String option) {
-                    return option.toLowerCase().contains(
-                      textEditingValue.text.toLowerCase(),
-                    );
-                  });
-                },
-                onSelected: (String selection) {
-                  _titleController.text = selection;
-                  _autoFill(selection); // type, category, wallet, amount
-                },
-                fieldViewBuilder:
-                    (context, controller, focusNode, onEditingComplete) {
-                      // If the user isn't using auto-suggest, keep tracking what they type manually
-                      // Listen once (this builder runs on every rebuild).
-                      if (!identical(_titleField, controller)) {
-                        _titleField?.removeListener(_onTitleChanged);
-                        _titleField = controller;
-                        controller.addListener(_onTitleChanged);
-                      }
-                      _titleController.text = controller.text;
-
-                      // If it's an existing transaction, pre-fill the autocomplete box
-                      if (widget.existingTransaction != null &&
-                          controller.text.isEmpty) {
-                        controller.text = widget.existingTransaction!.title;
-                      }
-
-                      return IOSTextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        placeholder: 'Title (e.g. Netflix)',
-                        icon: CupertinoIcons.doc_text,
-                      );
-                    },
-                optionsViewBuilder: (context, onSelected, options) {
-                  // Beautiful floating suggestions box
-                  return Align(
-                    alignment: Alignment.topLeft,
-                    child: Material(
-                      elevation: 4,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width:
-                            MediaQuery.of(context).size.width -
-                            32, // Match screen width padding
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF2C2C2E)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: ListView.builder(
-                          padding: EdgeInsets.zero,
-                          shrinkWrap: true,
-                          itemCount: options.length,
-                          itemBuilder: (BuildContext context, int index) {
-                            final String option = options.elementAt(index);
-                            return Material(
-                              type: MaterialType.transparency,
-                              child: ListTile(
-                                leading: const Icon(
-                                  CupertinoIcons.clock,
-                                  color: Colors.grey,
-                                  size: 18,
-                                ),
-                                title: Text(option),
-                                onTap: () => onSelected(option),
-                              ),
-                            );
-                          },
-                        ),
+          leadingWidth: 90,
+        ),
+        // The Save button sits under the form, so it stays above the keyboard.
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Expense / Income
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: _cardColor(context),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: CupertinoSlidingSegmentedControl<bool>(
+                        groupValue: _isExpense,
+                        children: {
+                          true: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Text(provider.t('Expense')),
+                          ),
+                          false: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Text(provider.t('Income')),
+                          ),
+                        },
+                        onValueChanged: (val) => setState(() {
+                          _isExpense = val!;
+                          _typeTouched = true;
+                        }),
                       ),
                     ),
-                  );
-                },
-              ),
-              IOSTextField(
-                controller: _amountController,
-                placeholder: 'Amount',
-                icon: CupertinoIcons.money_dollar,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _amountTouched = true;
-                    _liveAmount = parseAmount(val) ?? 0.0;
-                  });
-                },
-              ),
-              // const SizedBox(height: 4),
 
-              if (_autoFilled && widget.existingTransaction == null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8, left: 4),
-                  child: Text(
-                    provider.t('Filled from your history'),
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
-                ),
+                    // The amount comes first and is the biggest thing here.
+                    _buildAmountField(provider),
+                    _buildLimitLine(provider),
 
-              // 2. SMART WARNING LOGIC!
-              Builder(
-                builder: (context) {
-                  double currentTodayExpense = provider.todayExpense;
-
-                  if (widget.existingTransaction != null &&
-                      widget.existingTransaction!.isExpense &&
-                      widget.existingTransaction!.date.day ==
-                          DateTime.now().day) {
-                    currentTodayExpense -= widget.existingTransaction!.amount;
-                  }
-
-                  bool isExceeding =
-                      _isExpense &&
-                      ((currentTodayExpense + _liveAmount) >
-                          provider.safeDailyLimit) &&
-                      provider.safeDailyLimit > 0;
-
-                  if (isExceeding) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0, left: 4.0),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            CupertinoIcons.exclamationmark_triangle_fill,
-                            color: CupertinoColors.destructiveRed,
-                            size: 16,
+                    _buildTitleField(provider),
+                    if (_autoFilled && !editing)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8, left: 4),
+                        child: Text(
+                          provider.t('Filled from your history'),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
+                        ),
+                      ),
+
+                    // Quick-add chips from saved templates
+                    if (!editing && provider.templates.isNotEmpty)
+                      _buildTemplateChips(provider),
+
+                    _section(
+                      provider.t('Category'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final c in currentCategories)
+                            _choice(
+                              label: provider.t(c),
+                              selected: c == _selectedCategory,
+                              onTap: () => setState(() {
+                                _selectedCategory = c;
+                                _categoryTouched = true;
+                              }),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _section(
+                      provider.t('Wallet'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final w in paymentMethods)
+                            _choice(
+                              label:
+                                  '$w · ${format.format(provider.walletBalanceNow(w))}',
+                              selected: w == _selectedPaymentMethod,
+                              onTap: () => setState(() {
+                                _selectedPaymentMethod = w;
+                                _walletTouched = true;
+                              }),
+                            ),
+                        ],
+                      ),
+                    ),
+
+                    _buildDateRow(provider),
+                    _buildNoteAndReceipt(provider),
+
+                    if (!editing)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => _saveAsTemplate(provider),
+                          icon: const Icon(CupertinoIcons.star, size: 16),
+                          label: Text(provider.t('Save as Template')),
+                        ),
+                      ),
+
+                    if (editing)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        decoration: BoxDecoration(
+                          color: _cardColor(context),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: TextButton(
+                          onPressed: () => _confirmDelete(provider),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8.0),
                             child: Text(
-                              provider.t('Warning: Exceeds safe daily limit!'),
+                              provider.t('Delete'),
                               style: const TextStyle(
                                 color: CupertinoColors.destructiveRed,
-                                fontSize: 13,
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
-                        ],
-                      ).animate().fade().slideX(begin: -0.1),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-
-              IOSDropdown(
-                value: _selectedCategory,
-                items: currentCategories,
-                icon: CupertinoIcons.folder,
-                onChanged: (v) => setState(() {
-                  _selectedCategory = v!;
-                  _categoryTouched = true;
-                }),
-              ),
-              IOSDropdown(
-                value: _selectedPaymentMethod,
-                items: paymentMethods,
-                icon: CupertinoIcons.creditcard,
-                onChanged: (v) => setState(() {
-                  _selectedPaymentMethod = v!;
-                  _walletTouched = true;
-                }),
-              ),
-
-              // Note + receipt photo
-              _buildNoteAndReceipt(provider),
-
-              if (widget.existingTransaction == null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => _saveAsTemplate(provider),
-                    icon: const Icon(CupertinoIcons.star, size: 16),
-                    label: Text(provider.t('Save as Template')),
-                  ),
-                ),
-
-              // iOS Date Picker Button
-              GestureDetector(
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _selectedDate,
-                    // Imported or recurring entries can be older / newer than
-                    // the default range; the picker asserts if the initial
-                    // date is outside it.
-                    firstDate: _selectedDate.isBefore(DateTime(2000))
-                        ? _selectedDate
-                        : DateTime(2000),
-                    lastDate: _selectedDate.isAfter(DateTime.now())
-                        ? _selectedDate
-                        : DateTime.now(),
-                  );
-                  if (picked != null) setState(() => _selectedDate = picked);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF1C1C1E)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        CupertinoIcons.calendar,
-                        color: Colors.grey,
-                        size: 20,
+                        ),
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Date: ${DateFormat('MMM dd, yyyy').format(_selectedDate)}',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 32),
-
-              // Delete Button (Only shows when editing)
-              if (widget.existingTransaction != null)
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF1C1C1E)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: TextButton(
-                    // NEW: Double Confirmation logic
-                    onPressed: () async {
-                      final provider = Provider.of<ExpenseProvider>(
-                        context,
-                        listen: false,
-                      );
-                      final confirm = await showCupertinoDialog<bool>(
-                        context: context,
-                        builder: (ctx) => CupertinoAlertDialog(
-                          title: Text(provider.t('Are you sure?')),
-                          content: Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: Text(
-                              provider.t('This action cannot be undone.'),
-                            ),
-                          ),
-                          actions: [
-                            CupertinoDialogAction(
-                              child: Text(provider.t('Cancel')),
-                              onPressed: () => Navigator.pop(ctx, false),
-                            ),
-                            CupertinoDialogAction(
-                              isDestructiveAction: true,
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: Text(provider.t('Delete')),
-                            ),
-                          ],
-                        ),
-                      );
-
-                      // If user clicked 'Delete', then we delete and close the screen
-                      if (confirm == true) {
-                        if (!context.mounted) return;
-                        final messenger = ScaffoldMessenger.of(context);
-                        final removed = await provider.deleteTransaction(
-                          widget.existingTransaction!,
-                        );
-                        messenger
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(provider.t('Transaction deleted')),
-                              action: SnackBarAction(
-                                label: provider.t('Undo'),
-                                onPressed: () =>
-                                    provider.restoreTransactions(removed),
-                              ),
-                            ),
-                          );
-                        if (context.mounted) Navigator.pop(context);
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Text(
-                        provider.t('Delete'),
-                        style: const TextStyle(
-                          color: CupertinoColors.destructiveRed,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton(
+                    onPressed: _saveTransaction,
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(27),
+                      ),
+                    ),
+                    child: Text(
+                      provider.t('Save'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

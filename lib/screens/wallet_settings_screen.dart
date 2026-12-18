@@ -14,12 +14,22 @@ import '../widgets/help_button.dart';
 class WalletSettingsScreen extends StatelessWidget {
   const WalletSettingsScreen({super.key});
 
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
   void _showWalletDialog(
     BuildContext context,
     ExpenseProvider provider, {
     WalletItem? existingWallet,
   }) {
     final controller = TextEditingController(text: existingWallet?.name ?? '');
+    // New wallet: the money it already holds (opening balance).
+    // Existing wallet: what it really holds now (the app records the gap).
+    final balanceController = TextEditingController(
+      text: existingWallet == null
+          ? ''
+          : _plain(provider.walletBalanceNow(existingWallet.name)),
+    );
 
     showCupertinoDialog(
       context: context,
@@ -29,10 +39,26 @@ class WalletSettingsScreen extends StatelessWidget {
         ),
         content: Padding(
           padding: const EdgeInsets.only(top: 10.0),
-          child: CupertinoTextField(
-            controller: controller,
-            placeholder: provider.t('Wallet Name'),
-            autofocus: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CupertinoTextField(
+                controller: controller,
+                placeholder: provider.t('Wallet Name'),
+                autofocus: true,
+              ),
+              const SizedBox(height: 8),
+              CupertinoTextField(
+                controller: balanceController,
+                placeholder: provider.t(
+                  existingWallet == null ? 'Opening balance' : 'Balance now',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+              ),
+            ],
           ),
         ),
         actions: [
@@ -46,11 +72,22 @@ class WalletSettingsScreen extends StatelessWidget {
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isEmpty) return;
-              final ok = existingWallet != null
-                  ? await provider.updateWallet(existingWallet, name)
-                  : await provider.addWallet(
-                      WalletItem(id: newId(), name: name),
-                    );
+              final rawBalance = balanceController.text.trim();
+              final balance = parseAmount(rawBalance);
+              if (rawBalance.isNotEmpty && balance == null) return;
+              bool ok;
+              if (existingWallet != null) {
+                ok = await provider.updateWallet(existingWallet, name);
+                if (ok && balance != null) {
+                  await provider.adjustWalletBalance(existingWallet, balance);
+                }
+              } else {
+                final created = WalletItem(id: newId(), name: name);
+                ok = await provider.addWallet(created);
+                if (ok && balance != null && balance != 0) {
+                  await provider.setOpeningBalance(created, balance);
+                }
+              }
               if (ctx.mounted) Navigator.pop(ctx);
               if (!ok && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(

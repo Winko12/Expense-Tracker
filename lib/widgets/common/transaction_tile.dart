@@ -9,6 +9,7 @@ import '../../logic/money.dart';
 import '../../models/transaction.dart';
 import '../../providers/expense_provider.dart';
 import '../../screens/add_transaction_screen.dart';
+import 'app_toast.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction tx;
@@ -179,17 +180,13 @@ class TransactionTile extends StatelessWidget {
         // The tile is gone after this callback, so grab the messenger now.
         final messenger = ScaffoldMessenger.of(context);
         final removed = await provider.deleteTransaction(tx);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(provider.t('Transaction deleted')),
-              action: SnackBarAction(
-                label: provider.t('Undo'),
-                onPressed: () => provider.restoreTransactions(removed),
-              ),
-            ),
-          );
+        AppToast.show(
+          messenger,
+          provider.t('Transaction deleted'),
+          icon: Icons.delete_rounded,
+          actionLabel: provider.t('Undo'),
+          onAction: () => provider.restoreTransactions(removed),
+        );
       },
       child: Semantics(
         button: true,
