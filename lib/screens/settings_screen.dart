@@ -460,7 +460,7 @@ class SettingsScreen extends StatelessWidget {
       ),
       children: [
         _sectionTitle(provider.t('Appearance')),
-        _section(context,[
+        _section(context, [
           _buildIOSListTile(
             icon: CupertinoIcons.globe,
             iconColor: Colors.blue,
@@ -497,7 +497,7 @@ class SettingsScreen extends StatelessWidget {
         ]).animate().fade(delay: 50.ms).slideY(begin: 0.1, end: 0),
         const SizedBox(height: 28),
         _sectionTitle(provider.t('Money Setup')),
-        _section(context,[
+        _section(context, [
           _buildIOSListTile(
             icon: CupertinoIcons.square_list_fill,
             iconColor: Colors.orange,

@@ -205,9 +205,9 @@ class PdfService {
                           pw.SizedBox(height: 2),
                           pw.Text(
                             r.period == ReportPeriod.year
-                                ? DateFormat('MMM')
-                                      .format(p.start)
-                                      .substring(0, 1)
+                                ? DateFormat(
+                                    'MMM',
+                                  ).format(p.start).substring(0, 1)
                                 : '${p.start.day}',
                             style: const pw.TextStyle(fontSize: 6),
                           ),

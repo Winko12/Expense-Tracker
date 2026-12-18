@@ -66,8 +66,9 @@ class RecurringScreen extends StatelessWidget {
                 final color = item.isExpense
                     ? const Color(0xFFFF3B30)
                     : const Color(0xFF34C759);
-                final next = DateFormat('MMM dd, yyyy')
-                    .format(provider.nextOccurrenceOf(item));
+                final next = DateFormat(
+                  'MMM dd, yyyy',
+                ).format(provider.nextOccurrenceOf(item));
                 return Dismissible(
                   key: Key(item.id),
                   direction: DismissDirection.endToStart,
@@ -282,8 +283,9 @@ class _RecurringFormState extends State<_RecurringForm> {
         ..startDate = _start;
       if (scheduleChanged) {
         // A changed schedule only creates transactions from today on.
-        item.lastGenerated = DateUtils.dateOnly(DateTime.now())
-            .subtract(const Duration(days: 1));
+        item.lastGenerated = DateUtils.dateOnly(
+          DateTime.now(),
+        ).subtract(const Duration(days: 1));
       }
       await p.updateRecurring(item);
     }

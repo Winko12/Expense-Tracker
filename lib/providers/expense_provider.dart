@@ -40,31 +40,25 @@ class MonthTotals {
 
 /// Schedules (or cancels) the daily reminder. Returns false when the
 /// notification permission was refused.
-typedef ReminderScheduler = Future<bool> Function(
-  bool enabled,
-  int hour,
-  int minute,
-  String title,
-  String body,
-);
+typedef ReminderScheduler =
+    Future<bool> Function(
+      bool enabled,
+      int hour,
+      int minute,
+      String title,
+      String body,
+    );
 
 /// Shows an immediate notification (budget alerts).
 typedef AlertNotifier = Future<void> Function(String title, String body);
 
 /// Schedules (when != null) or cancels (when == null) the reminder of a debt.
-typedef DebtReminderScheduler = Future<void> Function(
-  int id,
-  DateTime? when,
-  String title,
-  String body,
-);
+typedef DebtReminderScheduler =
+    Future<void> Function(int id, DateTime? when, String title, String body);
 
 /// Weekly (1) / monthly (2) "your report is ready" reminder; 0 = off.
-typedef ReportReminderScheduler = Future<bool> Function(
-  int mode,
-  String title,
-  String body,
-);
+typedef ReportReminderScheduler =
+    Future<bool> Function(int mode, String title, String body);
 
 /// Everything still open with one person.
 class PersonDebtSummary {
@@ -216,10 +210,12 @@ class ExpenseProvider extends ChangeNotifier {
     // People who already have data never see the first-run tour.
     final onboarding = box.get('onboardingDone');
     _onboardingDone = onboarding is bool ? onboarding : _txBox.isNotEmpty;
-    _englishFontId = AppFonts.englishById(box.get('englishFontId') as String?)
-        .id;
-    _burmeseFontId = AppFonts.burmeseById(box.get('burmeseFontId') as String?)
-        .id;
+    _englishFontId = AppFonts.englishById(
+      box.get('englishFontId') as String?,
+    ).id;
+    _burmeseFontId = AppFonts.burmeseById(
+      box.get('burmeseFontId') as String?,
+    ).id;
     _fontScale = AppFonts.normalizeScale(box.get('fontScale'));
     final savedMode = box.get('simpleMode');
     if (savedMode is bool) {
@@ -873,9 +869,8 @@ class ExpenseProvider extends ChangeNotifier {
         reservedSavingsBefore(budgetStartDate),
   );
 
-  double get totalAvailableFunds => roundMoney(
-    realRollover + realCurrentMonthIncome + realCurrentMonthOther,
-  );
+  double get totalAvailableFunds =>
+      roundMoney(realRollover + realCurrentMonthIncome + realCurrentMonthOther);
 
   double get todayExpense {
     final now = DateTime.now();

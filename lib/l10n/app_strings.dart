@@ -15,8 +15,10 @@ class AppStrings {
 
   static const Map<String, String> _my = {
     'Dashboard': 'ပင်မစာမျက်နှာ',
-    'There is no money left to save in this budget cycle. You can still add an amount by hand.': 'ဒီဘတ်ဂျက်ကာလမှာ စုစရာငွေ မကျန်တော့ပါ။ ဒါပေမဲ့ ကိုယ်တိုင် ပမာဏထည့်လို့ရပါသည်။',
-    'No savings planned. Set a savings amount in Budget, or add an amount by hand.': 'စုငွေစီမံကိန်း မရှိသေးပါ။ ဘတ်ဂျက်ထဲမှာ စုငွေသတ်မှတ်ပါ၊ ဒါမှမဟုတ် ကိုယ်တိုင် ပမာဏထည့်ပါ။',
+    'There is no money left to save in this budget cycle. You can still add an amount by hand.':
+        'ဒီဘတ်ဂျက်ကာလမှာ စုစရာငွေ မကျန်တော့ပါ။ ဒါပေမဲ့ ကိုယ်တိုင် ပမာဏထည့်လို့ရပါသည်။',
+    'No savings planned. Set a savings amount in Budget, or add an amount by hand.':
+        'စုငွေစီမံကိန်း မရှိသေးပါ။ ဘတ်ဂျက်ထဲမှာ စုငွေသတ်မှတ်ပါ၊ ဒါမှမဟုတ် ကိုယ်တိုင် ပမာဏထည့်ပါ။',
     'Daily': 'နေ့စဉ်',
     'Yearly': 'နှစ်စဉ်',
     'Every {n} days': '{n} ရက်တစ်ကြိမ်',
@@ -68,7 +70,8 @@ class AppStrings {
         'သင့်ဒေတာ ကောင်းမွန်ပါသည် (စာရင်း {count} ခု)။',
     'Some problems were found. Export a backup first.':
         'ပြဿနာအချို့ တွေ့ရှိပါသည်။ backup အရင်ထုတ်ထားပါ။',
-    'Duplicates: {dup}, unpaired transfers: {unp}, orphan payments: {orp}': 'ထပ်နေသော id: {dup}၊ တစ်ဖက်တည်းသော ငွေလွှဲ: {unp}၊ ပိုင်ရှင်မရှိသော ပြန်ဆပ်မှု: {orp}',
+    'Duplicates: {dup}, unpaired transfers: {unp}, orphan payments: {orp}':
+        'ထပ်နေသော id: {dup}၊ တစ်ဖက်တည်းသော ငွေလွှဲ: {unp}၊ ပိုင်ရှင်မရှိသော ပြန်ဆပ်မှု: {orp}',
     'Trends': 'အပြောင်းအလဲများ',
     '{count} overdue': 'ကျော်လွန်နေသည် {count} ခု',
     'Swipe right to record a payment, left to delete':
@@ -86,7 +89,8 @@ class AppStrings {
     'Full': 'အပြည့်အစုံ',
     'Record your spending and see how much you can spend today.':
         'သုံးစွဲမှုကို မှတ်တမ်းတင်ပြီး ယနေ့ ဘယ်လောက်သုံးနိုင်လဲ ကြည့်ပါ။',
-    'Also budgets, goals, debts, wallets and reports on Home.': 'ပင်မစာမျက်နှာတွင် ဘတ်ဂျက်၊ ရည်မှန်းချက်၊ အကြွေး၊ ပိုက်ဆံအိတ်နှင့် အစီရင်ခံစာများပါ ပါဝင်မည်။',
+    'Also budgets, goals, debts, wallets and reports on Home.':
+        'ပင်မစာမျက်နှာတွင် ဘတ်ဂျက်၊ ရည်မှန်းချက်၊ အကြွေး၊ ပိုက်ဆံအိတ်နှင့် အစီရင်ခံစာများပါ ပါဝင်မည်။',
     '{amount} left for {days} days': '{days} ရက်အတွက် {amount} ကျန်သည်',
     'You have spent more than you had this month':
         'ဒီလ ရှိသည်ထက် ပိုသုံးထားပါသည်',
@@ -115,7 +119,8 @@ class AppStrings {
     'Recent Transactions': 'လတ်တလော စာရင်းများ',
     'Add your first transaction': 'သင့်ပထမဆုံး စာရင်းကို ထည့်လိုက်ပါ',
     'Goals': 'ရည်မှန်းချက်များ',
-    'Set a limit for each category to see warnings': 'အမျိုးအစားတစ်ခုချင်းစီအတွက် ကန့်သတ်ငွေ သတ်မှတ်ပြီး သတိပေးချက်များ ရယူပါ',
+    'Set a limit for each category to see warnings':
+        'အမျိုးအစားတစ်ခုချင်းစီအတွက် ကန့်သတ်ငွေ သတ်မှတ်ပြီး သတိပေးချက်များ ရယူပါ',
     'Save for something you want. Add a goal':
         'လိုချင်တာအတွက် စုဆောင်းပါ။ ရည်မှန်းချက်တစ်ခု ထည့်ပါ',
     'Statistics': 'စာရင်းဇယား',
@@ -327,9 +332,11 @@ class AppStrings {
     'Record income and expenses in seconds.':
         'ဝင်ငွေနဲ့ ထွက်ငွေကို စက္ကန့်ပိုင်းအတွင်း မှတ်တမ်းတင်ပါ။',
     'Plan your month': 'လကို စီစဉ်ပါ',
-    'Set a budget cycle, category limits and savings goals, and see a safe amount to spend each day.': 'ဘတ်ဂျက်ကာလ၊ အမျိုးအစားအလိုက် ကန့်သတ်ငွေနဲ့ စုငွေရည်မှန်းချက်တွေ သတ်မှတ်ပြီး တစ်ရက်လျှင် လုံခြုံစွာသုံးနိုင်သည့် ပမာဏကို ကြည့်ပါ။',
+    'Set a budget cycle, category limits and savings goals, and see a safe amount to spend each day.':
+        'ဘတ်ဂျက်ကာလ၊ အမျိုးအစားအလိုက် ကန့်သတ်ငွေနဲ့ စုငွေရည်မှန်းချက်တွေ သတ်မှတ်ပြီး တစ်ရက်လျှင် လုံခြုံစွာသုံးနိုင်သည့် ပမာဏကို ကြည့်ပါ။',
     'Private by design': 'သီးသန့်လုံခြုံမှု',
-    'Your data stays on this phone, encrypted. Export a backup from Settings to keep it safe.': 'သင့်ဒေတာတွေက ဒီဖုန်းထဲမှာပဲ encrypt လုပ်ပြီး သိမ်းထားပါတယ်။ လုံခြုံအောင် Settings ကနေ backup ထုတ်ထားပါ။',
+    'Your data stays on this phone, encrypted. Export a backup from Settings to keep it safe.':
+        'သင့်ဒေတာတွေက ဒီဖုန်းထဲမှာပဲ encrypt လုပ်ပြီး သိမ်းထားပါတယ်။ လုံခြုံအောင် Settings ကနေ backup ထုတ်ထားပါ။',
     'Skip': 'ကျော်မည်',
     'Continue': 'ဆက်သွားရန်',
     'Get Started': 'စတင်မယ်',
@@ -350,7 +357,8 @@ class AppStrings {
     'Added for today': 'ယနေ့အတွက် ထည့်ပြီးပါပြီ',
     'Templates': 'ပုံစံခွက်များ',
     'Add Now': 'ယခုထည့်ရန်',
-    'No templates yet. Open a transaction and choose Save as Template.': 'ပုံစံခွက် မရှိသေးပါ။ စာရင်းတစ်ခုကိုဖွင့်ပြီး "ပုံစံခွက်အဖြစ်သိမ်းရန်" ကိုရွေးပါ။',
+    'No templates yet. Open a transaction and choose Save as Template.':
+        'ပုံစံခွက် မရှိသေးပါ။ စာရင်းတစ်ခုကိုဖွင့်ပြီး "ပုံစံခွက်အဖြစ်သိမ်းရန်" ကိုရွေးပါ။',
     'Filter': 'စစ်ထုတ်ရန်',
     'Reset': 'ပြန်စရန်',
     'Apply': 'အသုံးချရန်',
@@ -382,14 +390,16 @@ class AppStrings {
         'ဒီနှုန်းအတိုင်းဆိုရင် ကျန်ငွေက နောက်ထပ် ရက် {days} လောက်ပဲ ခံပါမယ်',
     'At this pace you will have about {amount} left at the end of the cycle':
         'ဒီနှုန်းအတိုင်းဆိုရင် ကာလအဆုံးမှာ {amount} လောက် ကျန်နိုင်ပါတယ်',
-    '{name}: {pct}% more than the same days last month ({amount} so far)': '{name}: ပြီးခဲ့သည့်လ တူညီသောရက်များထက် {pct}% ပိုသုံးထားသည် (ယခုထိ {amount})',
+    '{name}: {pct}% more than the same days last month ({amount} so far)':
+        '{name}: ပြီးခဲ့သည့်လ တူညီသောရက်များထက် {pct}% ပိုသုံးထားသည် (ယခုထိ {amount})',
     '{name}: {pct}% less than the same days last month':
         '{name}: ပြီးခဲ့သည့်လ တူညီသောရက်များထက် {pct}% လျော့သုံးထားသည်',
     'You spent {pct}% more in the last 7 days than the week before':
         'လွန်ခဲ့သော ၇ ရက်တွင် ယခင်အပတ်ထက် {pct}% ပိုသုံးထားသည်',
     'You spent {pct}% less in the last 7 days than the week before':
         'လွန်ခဲ့သော ၇ ရက်တွင် ယခင်အပတ်ထက် {pct}% လျော့သုံးထားသည်',
-    '"{name}" ({amount}) is much higher than your usual {usual} for this category': '"{name}" ({amount}) သည် ဤအမျိုးအစား၏ ပုံမှန် {usual} ထက် အများကြီးပိုနေသည်',
+    '"{name}" ({amount}) is much higher than your usual {usual} for this category':
+        '"{name}" ({amount}) သည် ဤအမျိုးအစား၏ ပုံမှန် {usual} ထက် အများကြီးပိုနေသည်',
     '{name} is {pct}% of this month\'s spending':
         'ဤလသုံးစွဲမှု၏ {pct}% သည် {name} ဖြစ်သည်',
     'You are saving {pct}% of this month\'s income':
@@ -405,7 +415,8 @@ class AppStrings {
     'Days without spending': 'ဘာမှမသုံးသောရက်များ',
     'Debt due': 'အကြွေးပေးရန်ရက် ရောက်ပြီ',
     'Expense vs previous period': 'ယခင်ကာလနှင့် နှိုင်းယှဉ်လျှင် ထွက်ငွေ',
-    'Hi {name}, a friendly reminder about {amount} that I lent you on {date}. Could you send it when you can? Thank you!': 'မင်္ဂလာပါ {name}၊ {date} က ချေးထားတဲ့ {amount} အကြောင်း ကြင်နာစွာ သတိပေးပါရစေ။ အဆင်ပြေတဲ့အခါ ပြန်ပေးနိုင်မလား။ ကျေးဇူးတင်ပါတယ်!',
+    'Hi {name}, a friendly reminder about {amount} that I lent you on {date}. Could you send it when you can? Thank you!':
+        'မင်္ဂလာပါ {name}၊ {date} က ချေးထားတဲ့ {amount} အကြောင်း ကြင်နာစွာ သတိပေးပါရစေ။ အဆင်ပြေတဲ့အခါ ပြန်ပေးနိုင်မလား။ ကျေးဇူးတင်ပါတယ်!',
     'Monthly Report': 'လစဉ်အစီရင်ခံစာ',
     'Weekly Report': 'အပတ်စဉ်အစီရင်ခံစာ',
     'Yearly Report': 'နှစ်စဉ်အစီရင်ခံစာ',
@@ -436,7 +447,8 @@ class AppStrings {
     'Friends': 'သူငယ်ချင်းများ',
     'Highest day': 'အများဆုံးသုံးသောနေ့',
     'Highest month': 'အများဆုံးသုံးသောလ',
-    'I paid the whole bill. Friends owe me their share.': 'ကျွန်ုပ်က ဘီလ်တစ်ခုလုံး ပေးခဲ့သည်။ သူငယ်ချင်းများက ၎င်းတို့ဝေစုကို ကျွန်ုပ်အား ပေးရန်ရှိသည်။',
+    'I paid the whole bill. Friends owe me their share.':
+        'ကျွန်ုပ်က ဘီလ်တစ်ခုလုံး ပေးခဲ့သည်။ သူငယ်ချင်းများက ၎င်းတို့ဝေစုကို ကျွန်ုပ်အား ပေးရန်ရှိသည်။',
     'Month': 'လ',
     'No debts here yet.': 'ဤနေရာတွင် အကြွေး မရှိသေးပါ။',
     'No due date': 'ပေးရမည့်ရက် မသတ်မှတ်ထား',

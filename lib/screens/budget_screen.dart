@@ -259,18 +259,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
           if (carried != 0) ...[
             _line(
               provider.t(
-                carried > 0 ? 'Left over from last month' : 'Overspent last month',
+                carried > 0
+                    ? 'Left over from last month'
+                    : 'Overspent last month',
               ),
               signed(carried),
               carried > 0 ? Colors.green : Colors.red,
             ),
             const SizedBox(height: 8),
           ],
-          _line(
-            provider.t('Income this month'),
-            signed(income),
-            Colors.green,
-          ),
+          _line(provider.t('Income this month'), signed(income), Colors.green),
           if (other != 0) ...[
             const SizedBox(height: 8),
             _line(
@@ -413,7 +411,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
   List<Widget> _buildComingUp(ExpenseProvider provider, dynamic format) {
     final upcoming = <MapEntry<RecurringItem, DateTime>>[
       for (final r in provider.recurringItems)
-        if (r.isActive && r.isExpense) MapEntry(r, provider.nextOccurrenceOf(r)),
+        if (r.isActive && r.isExpense)
+          MapEntry(r, provider.nextOccurrenceOf(r)),
     ]..sort((a, b) => a.value.compareTo(b.value));
     if (upcoming.isEmpty) return const [];
     return [

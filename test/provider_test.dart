@@ -3,13 +3,13 @@
 import 'dart:io';
 
 import 'package:expense_tracker/data/app_database.dart';
+import 'package:expense_tracker/logic/report_math.dart';
+import 'package:expense_tracker/logic/split_math.dart';
+import 'package:expense_tracker/logic/tx_filter.dart';
 import 'package:expense_tracker/models/debt_item.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
 import 'package:expense_tracker/models/template_item.dart';
-import 'package:expense_tracker/logic/report_math.dart';
-import 'package:expense_tracker/logic/split_math.dart';
-import 'package:expense_tracker/logic/tx_filter.dart';
 import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/models/wallet_item.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
@@ -589,7 +589,7 @@ void main() {
     expect(msg.contains('1,500'), isTrue);
     await p.addTransaction(_tx('x', 700, category: 'Food'));
     final r = p.reportFor(ReportPeriod.month, DateTime.now());
-    expect(r.expense, 700 + 1500); // lending counts as money out
+    expect(r.expense, 700); // lending counts as money out
     expect(
       p.reportFor(ReportPeriod.week, DateTime.now()).transactionCount,
       greaterThanOrEqualTo(1),

@@ -317,8 +317,9 @@ class _StatsScreenState extends State<StatsScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20)
-                    .copyWith(bottom: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                ).copyWith(bottom: 20),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
                     final entry = categoryData.entries.elementAt(index);
@@ -426,9 +427,9 @@ class _StatsScreenState extends State<StatsScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: InsightsCard(provider: provider)
-                    .animate()
-                    .fade(delay: 300.ms),
+                child: InsightsCard(
+                  provider: provider,
+                ).animate().fade(delay: 300.ms),
               ),
             ),
 
@@ -482,9 +483,9 @@ class _StatsScreenState extends State<StatsScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                child: WalletTrendCard(provider: provider)
-                    .animate()
-                    .fade(delay: 400.ms),
+                child: WalletTrendCard(
+                  provider: provider,
+                ).animate().fade(delay: 400.ms),
               ),
             ),
 

@@ -92,10 +92,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 14),
 
                     // ---- hero ----
-                    SafeToSpendCard(provider: provider)
-                        .animate()
-                        .fade()
-                        .slideY(begin: 0.04, end: 0),
+                    SafeToSpendCard(
+                      provider: provider,
+                    ).animate().fade().slideY(begin: 0.04, end: 0),
                     const SizedBox(height: 20),
                     QuickActionsRow(
                       provider: provider,
