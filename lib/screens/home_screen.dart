@@ -105,17 +105,20 @@ class HomeScreen extends StatelessWidget {
                     // ---- this month ----
                     SectionHeader(title: provider.t('This Month')),
                     MonthSummaryCard(provider: provider),
-                    if (provider.goals.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      SavingsPlanCard(provider: provider),
-                    ],
+
+                    // A short reminder only while this month's savings are not
+                    // confirmed. The full card lives on the Budget tab.
+                    _SavingsReminder(provider: provider),
+
+                    // Where the money is: only useful with more than one wallet.
+                    if (provider.activeWallets.length > 1)
+                      WalletsStrip(provider: provider),
 
                     if (provider.simpleMode)
                       // ---- simple: one suggestion at a time ----
                       TryNextCard(provider: provider)
                     else ...[
-                      // ---- wallets / budgets / goals / debts ----
-                      WalletsStrip(provider: provider),
+                      // ---- budgets / goals / debts ----
                       BudgetWatchCard(provider: provider),
                       GoalsCard(provider: provider),
                       DebtsSnapshotCard(provider: provider),
@@ -184,6 +187,50 @@ class HomeScreen extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// One line on Home: "Plan for this month: X" with a Confirm button.
+/// It disappears once the savings are confirmed or when there is no plan.
+class _SavingsReminder extends StatelessWidget {
+  final ExpenseProvider provider;
+  const _SavingsReminder({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    if (provider.goals.isEmpty || provider.confirmedSavings != null) {
+      return const SizedBox.shrink();
+    }
+    final planned = provider.plannedSavings;
+    if (planned <= 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DashCard(
+        child: Row(
+          children: [
+            const Icon(CupertinoIcons.flag_fill, color: Colors.orange),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                provider.tf('Plan for this month: {amount}', {
+                  'amount': provider.moneyFormat.format(planned),
+                }),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => showSavingsConfirmSheet(context, provider),
+              child: Text(provider.t('Confirm')),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
