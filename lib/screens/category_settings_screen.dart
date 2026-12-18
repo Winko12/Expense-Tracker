@@ -9,6 +9,7 @@ import '../logic/money.dart';
 import '../models/category_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/help_button.dart';
+import '../widgets/common/app_toast.dart';
 
 class CategorySettingsScreen extends StatefulWidget {
   const CategorySettingsScreen({super.key});
@@ -66,12 +67,10 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
                     );
               if (ctx.mounted) Navigator.pop(ctx);
               if (!ok && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      provider.t('This category name already exists'),
-                    ),
-                  ),
+                AppToast.show(
+                  ScaffoldMessenger.of(context),
+                  provider.t('This category name already exists'),
+                  isError: true,
                 );
               }
             },
@@ -170,12 +169,10 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
               direction: DismissDirection.endToStart,
               confirmDismiss: (direction) async {
                 if (!provider.canDeleteCategory(cat)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        provider.t('This category cannot be deleted.'),
-                      ),
-                    ),
+                  AppToast.show(
+                    ScaffoldMessenger.of(context),
+                    provider.t('This category cannot be deleted.'),
+                    isError: true,
                   );
                   return false;
                 }

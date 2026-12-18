@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../logic/money.dart';
 import '../../providers/expense_provider.dart';
+import 'app_toast.dart';
 
 /// Moves money from one wallet to another. A transfer is stored as two linked
 /// transactions and is NOT counted as income or expense.
@@ -11,8 +12,10 @@ Future<void> showTransferBottomSheet(
   ExpenseProvider provider,
 ) {
   if (provider.activeWallets.length < 2) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(provider.t('Choose different wallets'))),
+    AppToast.show(
+      ScaffoldMessenger.of(context),
+      provider.t('Choose different wallets'),
+      isError: true,
     );
     return Future.value();
   }

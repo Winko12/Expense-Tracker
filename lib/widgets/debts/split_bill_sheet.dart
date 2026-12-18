@@ -6,6 +6,7 @@ import '../../logic/money.dart';
 import '../../logic/split_math.dart';
 import '../../providers/expense_provider.dart';
 import '../../services/notification_service.dart';
+import '../common/app_toast.dart';
 
 /// I paid a bill for several people: my share becomes an expense, every
 /// friend's share becomes a debt they owe me.
@@ -138,12 +139,10 @@ class _SplitFormState extends State<_SplitForm> {
     if (_due != null) NotificationService.requestPermission();
     if (!mounted) return;
     Navigator.pop(context);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          p.t(ok ? 'Bill split saved' : 'Could not split the bill'),
-        ),
-      ),
+    AppToast.show(
+      messenger,
+      p.t(ok ? 'Bill split saved' : 'Could not split the bill'),
+      isError: !ok,
     );
   }
 

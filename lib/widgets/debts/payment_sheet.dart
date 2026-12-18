@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../logic/money.dart';
 import '../../models/debt_item.dart';
 import '../../providers/expense_provider.dart';
+import '../common/app_toast.dart';
 
 /// Record a (partial) repayment of a debt.
 Future<void> showPaymentSheet(
@@ -91,10 +92,10 @@ class _PaymentFormState extends State<_PaymentForm> {
     );
     if (!mounted) return;
     Navigator.pop(context);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(p.t(ok ? 'Payment saved' : 'Nothing left to pay')),
-      ),
+    AppToast.show(
+      messenger,
+      p.t(ok ? 'Payment saved' : 'Nothing left to pay'),
+      isError: !ok,
     );
   }
 

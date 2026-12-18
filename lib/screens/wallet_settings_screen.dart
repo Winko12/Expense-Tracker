@@ -10,6 +10,7 @@ import '../models/wallet_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/common/transfer_bottom_sheet.dart';
 import '../widgets/help_button.dart';
+import '../widgets/common/app_toast.dart';
 
 class WalletSettingsScreen extends StatelessWidget {
   const WalletSettingsScreen({super.key});
@@ -90,12 +91,10 @@ class WalletSettingsScreen extends StatelessWidget {
               }
               if (ctx.mounted) Navigator.pop(ctx);
               if (!ok && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      provider.t('This wallet name already exists'),
-                    ),
-                  ),
+                AppToast.show(
+                  ScaffoldMessenger.of(context),
+                  provider.t('This wallet name already exists'),
+                  isError: true,
                 );
               }
             },
@@ -175,12 +174,10 @@ class WalletSettingsScreen extends StatelessWidget {
               direction: DismissDirection.endToStart,
               confirmDismiss: (direction) async {
                 if (!provider.canDeleteWallet(walletObj)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        provider.t('The last wallet cannot be deleted.'),
-                      ),
-                    ),
+                  AppToast.show(
+                    ScaffoldMessenger.of(context),
+                    provider.t('The last wallet cannot be deleted.'),
+                    isError: true,
                   );
                   return false;
                 }

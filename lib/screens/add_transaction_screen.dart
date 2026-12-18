@@ -104,6 +104,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ScaffoldMessenger.of(context),
         provider.t(problem ?? 'Please enter a valid amount'),
         isError: true,
+        bottomOffset: _saveBarHeight,
       );
       return;
     }
@@ -150,7 +151,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (field == null) return;
     _titleController.text = field.text;
     _autoFill(field.text);
+    // Refresh the template star. Done after the frame because this listener
+    // can also fire while the form is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
+
+  /// The entry as it is typed right now, used to ask "is this a template?".
+  Transaction _draft() => Transaction(
+    id: 'draft',
+    title: _titleController.text.trim(),
+    amount: parseAmount(_amountController.text) ?? 0,
+    date: DateTime.now(),
+    isExpense: _isExpense,
+    category: _selectedCategory,
+    paymentMethod: _selectedPaymentMethod,
+  );
 
   /// Fills type, category, wallet and the usual amount from past entries
   /// with the same / similar title. Only for new entries.
@@ -199,10 +216,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ScaffoldMessenger.of(context),
         provider.t('Please enter a title'),
         isError: true,
+        bottomOffset: _saveBarHeight,
       );
       return;
     }
-    await provider.saveAsTemplate(
+    final saved = await provider.saveAsTemplate(
       Transaction(
         id: newId(),
         title: title,
@@ -214,10 +232,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ),
     );
     if (!mounted) return;
+    setState(() {}); // fills the star
     AppToast.show(
       ScaffoldMessenger.of(context),
-      provider.t('Template saved'),
+      provider.t(saved ? 'Template saved' : 'Already in templates'),
       icon: Icons.star_rounded,
+      bottomOffset: _saveBarHeight,
     );
   }
 
@@ -364,6 +384,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       ],
     );
   }
+
+  /// Height of the Save button area, so toasts are shown above it.
+  static const double _saveBarHeight = 78;
 
   // ---------------------------------------------------------------
   // Small building blocks of the form
@@ -715,6 +738,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             ),
           ),
           leadingWidth: 90,
+          actions: [
+            // Saving a template lives here, so the form itself stays clean.
+            if (!editing)
+              IconButton(
+                tooltip: provider.t('Save as Template'),
+                // Filled gold star = this entry is already a template.
+                icon: provider.hasTemplateLike(_draft())
+                    ? const Icon(
+                        CupertinoIcons.star_fill,
+                        color: Color(0xFFF5B301),
+                      )
+                    : const Icon(CupertinoIcons.star),
+                onPressed: () => _saveAsTemplate(provider),
+              ),
+          ],
         ),
         // The Save button sits under the form, so it stays above the keyboard.
         body: Column(
@@ -814,16 +852,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                     _buildDateRow(provider),
                     _buildNoteAndReceipt(provider),
-
-                    if (!editing)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => _saveAsTemplate(provider),
-                          icon: const Icon(CupertinoIcons.star, size: 16),
-                          label: Text(provider.t('Save as Template')),
-                        ),
-                      ),
 
                     if (editing)
                       Container(

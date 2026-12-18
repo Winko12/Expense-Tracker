@@ -6,6 +6,7 @@ import '../logic/money.dart';
 import '../models/template_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/help_button.dart';
+import '../widgets/common/app_toast.dart';
 
 /// Saved quick entries. Tap "+" on a row to add it right now.
 class TemplatesScreen extends StatelessWidget {
@@ -75,12 +76,10 @@ class TemplatesScreen extends StatelessWidget {
       if (amount == null) return;
     }
     final ok = await provider.useTemplate(t, amount: amount);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          provider.t(ok ? 'Added for today' : 'Please enter a valid amount'),
-        ),
-      ),
+    AppToast.show(
+      messenger,
+      provider.t(ok ? 'Added for today' : 'Please enter a valid amount'),
+      isError: !ok,
     );
   }
 

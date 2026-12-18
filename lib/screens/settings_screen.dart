@@ -27,6 +27,7 @@ import 'recurring_screen.dart';
 import 'reports_screen.dart';
 import 'templates_screen.dart';
 import 'wallet_settings_screen.dart';
+import '../widgets/common/app_toast.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -165,10 +166,9 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _snack(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  /// Most messages here are problems; pass `isError: false` for good news.
+  void _snack(BuildContext context, String message, {bool isError = true}) {
+    AppToast.show(ScaffoldMessenger.of(context), message, isError: isError);
   }
 
   // ---------- App lock ----------
@@ -414,7 +414,7 @@ class SettingsScreen extends StatelessWidget {
       provider: provider,
     );
     if (!context.mounted) return;
-    _snack(context, _summaryText(provider, summary));
+    _snack(context, _summaryText(provider, summary), isError: false);
   }
 
   Future<void> _importCsv(
@@ -432,7 +432,7 @@ class SettingsScreen extends StatelessWidget {
     }
     final summary = await BackupService.importCsv(parsed, provider);
     if (!context.mounted) return;
-    _snack(context, _summaryText(provider, summary));
+    _snack(context, _summaryText(provider, summary), isError: false);
   }
 
   String _summaryText(ExpenseProvider provider, ImportSummary s) =>

@@ -13,7 +13,8 @@ class AppToast {
   static const Duration withUndo = Duration(seconds: 5);
 
   /// Shows [message]. Give [actionLabel] and [onAction] for a button such as
-  /// "Undo". Use [isError] for problems.
+  /// "Undo". Use [isError] for problems. [bottomOffset] lifts the toast above
+  /// a button pinned at the bottom of the screen.
   static void show(
     ScaffoldMessengerState messenger,
     String message, {
@@ -21,6 +22,7 @@ class AppToast {
     bool isError = false,
     String? actionLabel,
     VoidCallback? onAction,
+    double bottomOffset = 0,
   }) {
     final hasAction = actionLabel != null && onAction != null;
     messenger
@@ -44,6 +46,12 @@ class AppToast {
               ? SnackBarAction(label: actionLabel, onPressed: onAction)
               : null,
           duration: hasAction ? withUndo : normal,
+          // A floating SnackBar already sits above the bottom bar of its
+          // Scaffold. Screens with their own button at the bottom (Add
+          // transaction) pass [bottomOffset] so the toast clears that button.
+          margin: bottomOffset > 0
+              ? EdgeInsets.fromLTRB(16, 0, 16, bottomOffset)
+              : null,
           persist: false, // the bug fix: never stay on screen forever
           showCloseIcon: false,
           dismissDirection: DismissDirection.horizontal,
@@ -59,7 +67,7 @@ class AppToast {
         : const Color(0xFF1B2342),
     contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
     actionTextColor: const Color(0xFFA9B8FF),
-    insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+    insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   );
 }

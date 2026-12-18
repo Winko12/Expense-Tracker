@@ -1594,16 +1594,19 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   /// Saves a transaction as a template (does nothing if an identical one exists).
+  /// True when a template with the same title, type, category, wallet and
+  /// amount is already saved (the Add screen fills its star from this).
+  bool hasTemplateLike(Transaction tx) => _templates.any(
+    (t) =>
+        t.title.toLowerCase() == tx.title.trim().toLowerCase() &&
+        t.category == tx.category &&
+        t.paymentMethod == tx.paymentMethod &&
+        t.isExpense == tx.isExpense &&
+        t.amount == roundMoney(tx.amount),
+  );
+
   Future<bool> saveAsTemplate(Transaction tx) async {
-    final exists = _templates.any(
-      (t) =>
-          t.title.toLowerCase() == tx.title.trim().toLowerCase() &&
-          t.category == tx.category &&
-          t.paymentMethod == tx.paymentMethod &&
-          t.isExpense == tx.isExpense &&
-          t.amount == roundMoney(tx.amount),
-    );
-    if (exists) return false;
+    if (hasTemplateLike(tx)) return false;
     await addTemplate(
       TemplateItem(
         id: newId(),

@@ -110,9 +110,7 @@ class TransactionTile extends StatelessWidget {
                         note: tx.note,
                       ),
                     );
-                    messenger.showSnackBar(
-                      SnackBar(content: Text(provider.t('Added for today'))),
-                    );
+                    AppToast.show(messenger, provider.t('Added for today'));
                   },
                   child: Text(provider.t('Repeat today')),
                 ),
@@ -120,14 +118,12 @@ class TransactionTile extends StatelessWidget {
                   onPressed: () async {
                     Navigator.pop(context);
                     final saved = await provider.saveAsTemplate(tx);
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          provider.t(
-                            saved ? 'Template saved' : 'Already in templates',
-                          ),
-                        ),
+                    AppToast.show(
+                      messenger,
+                      provider.t(
+                        saved ? 'Template saved' : 'Already in templates',
                       ),
+                      icon: Icons.star_rounded,
                     );
                   },
                   child: Text(provider.t('Save as Template')),
