@@ -7,7 +7,18 @@ import '../../providers/expense_provider.dart';
 /// Net worth and a few plain-language observations about the spending.
 class InsightsCard extends StatelessWidget {
   final ExpenseProvider provider;
-  const InsightsCard({super.key, required this.provider});
+
+  /// Show the Net Worth line on top (the Analysis screen shows it elsewhere).
+  final bool showNetWorth;
+
+  /// How many observations to show.
+  final int limit;
+  const InsightsCard({
+    super.key,
+    required this.provider,
+    this.showNetWorth = true,
+    this.limit = 5,
+  });
 
   String _text(Insight i) {
     final f = provider.moneyFormat;
@@ -74,7 +85,8 @@ class InsightsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final insights = provider.insights.take(5).toList();
+    final insights = provider.insights.take(limit).toList();
+    if (!showNetWorth && insights.isEmpty) return const SizedBox.shrink();
     final format = provider.moneyFormat;
 
     return Container(
@@ -86,25 +98,26 @@ class InsightsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  provider.t('Net Worth'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 13),
+          if (showNetWorth)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    provider.t('Net Worth'),
+                    style: const TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
                 ),
-              ),
-              Text(
-                format.format(provider.netWorth),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                Text(
+                  format.format(provider.netWorth),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           if (insights.isNotEmpty) ...[
-            const Divider(height: 24),
+            if (showNetWorth) const Divider(height: 24),
             Text(
               provider.t('Insights'),
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),

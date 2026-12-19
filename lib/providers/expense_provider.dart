@@ -986,6 +986,53 @@ class ExpenseProvider extends ChangeNotifier {
   double get statsTotalIncome => _flow(statsTransactions, expense: false);
   double get statsTotalExpense => _flow(statsTransactions, expense: true);
 
+  /// Spending in the period just before the selected one, over the same
+  /// number of days, so the two can be compared fairly (this month so far
+  /// against the same days of last month). null for "All Time".
+  double? get statsPreviousExpense {
+    final now = DateTime.now();
+    final today = BudgetMath.dateOnly(now);
+    final DateTime start;
+    final DateTime end;
+    switch (_statsFilter) {
+      case StatsFilter.allTime:
+        return null;
+      case StatsFilter.thisMonth:
+        final prevFirst = DateTime(now.year, now.month - 1, 1);
+        final days = BudgetMath.daysInMonth(prevFirst);
+        start = prevFirst;
+        end = DateTime(
+          prevFirst.year,
+          prevFirst.month,
+          now.day < days ? now.day : days,
+        );
+      case StatsFilter.last30Days:
+        start = today.subtract(const Duration(days: 59));
+        end = today.subtract(const Duration(days: 30));
+      case StatsFilter.budgetCycle:
+        final cycleStart = BudgetMath.dateOnly(budgetStartDate);
+        final cycleLength = budgetDuration;
+        final elapsed = (today.difference(cycleStart).inDays + 1).clamp(
+          1,
+          cycleLength,
+        );
+        start = cycleStart.subtract(Duration(days: cycleLength));
+        end = start.add(Duration(days: elapsed - 1));
+      case StatsFilter.customRange:
+        final range = _statsDateRange;
+        if (range == null) return null;
+        final first = BudgetMath.dateOnly(range.start);
+        final last = BudgetMath.dateOnly(range.end);
+        final rangeLength = last.difference(first).inDays + 1;
+        start = first.subtract(Duration(days: rangeLength));
+        end = first.subtract(const Duration(days: 1));
+    }
+    return _flow(
+      _transactions.where((tx) => BudgetMath.inRange(tx.date, start, end)),
+      expense: true,
+    );
+  }
+
   Map<String, double> get statsCategoryExpenses => getStatsCategoryData(true);
 
   Map<String, double> getStatsCategoryData(bool isExpense) {

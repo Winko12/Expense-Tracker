@@ -248,6 +248,13 @@ class AppStrings {
     'Reminders & Security': 'သတိပေးချက်နှင့် လုံခြုံရေး',
     'Lent money is already taken off what you can spend, and comes back when it is repaid.':
         'ချေးထားတဲ့ငွေကို "သုံးလို့ရတဲ့ငွေ" ထဲကနေ နှုတ်ပြီးသား ဖြစ်ပါတယ်။ ပြန်ရတဲ့အခါ ပြန်တိုးပါမယ်။',
+    'In wallets': 'ပိုက်ဆံအိတ်ထဲက ငွေ',
+    'See all': 'အားလုံးကြည့်ရန်',
+    'Show less': 'လျှော့ပြရန်',
+    'Spending is {pct}% less than the previous period':
+        'အသုံးစရိတ်က ယခင်ကာလထက် {pct}% လျော့နေသည်',
+    'Spending is {pct}% more than the previous period':
+        'အသုံးစရိတ်က ယခင်ကာလထက် {pct}% များနေသည်',
     'Opening balance': 'စတင်လက်ကျန်ငွေ',
     'Balance adjustment': 'လက်ကျန်ညှိခြင်း',
     'Balance now': 'လက်ရှိ လက်ကျန်ငွေ',
