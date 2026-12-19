@@ -26,7 +26,7 @@ class DebtsScreen extends StatefulWidget {
 }
 
 class _DebtsScreenState extends State<DebtsScreen> {
-  _Mode _mode = _Mode.active;
+  _Mode _mode = _Mode.people; // who owes what comes first
   final ScrollController _scrollController = ScrollController();
   int _limit = 15;
 
@@ -47,69 +47,103 @@ class _DebtsScreenState extends State<DebtsScreen> {
     super.dispose();
   }
 
-  Widget _pill(String text, Color color, IconData icon) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: color, size: 14),
-        const SizedBox(width: 4),
-        Text(
-          text,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-            color: color,
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _summaryCard(
-    String label,
-    String value,
-    Color color,
-    IconData icon,
-    bool isDark,
+  /// One number first: what is owed to me minus what I owe.
+  Widget _buildHero(
+    ExpenseProvider provider,
+    dynamic format,
+    double owedToMe,
+    double iOwe,
+    double netDebt,
   ) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: color, size: 16),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                ),
-              ],
+    final scheme = Theme.of(context).colorScheme;
+    final positive = netDebt >= 0;
+    final bg = positive ? scheme.primary : const Color(0xFFC62828);
+    final fg = positive ? scheme.onPrimary : Colors.white;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            provider.t('Net Debt'),
+            style: TextStyle(color: fg.withValues(alpha: 0.9), fontSize: 14),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            format.format(netDebt),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: fg,
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: color,
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 16,
+            children: [
+              Text(
+                '${provider.t('Owed to Me')} ${format.format(owedToMe)}',
+                style: TextStyle(
+                  color: fg.withValues(alpha: 0.9),
+                  fontSize: 13,
+                ),
+              ),
+              Text(
+                '${provider.t('I Owe')} ${format.format(iOwe)}',
+                style: TextStyle(
+                  color: fg.withValues(alpha: 0.9),
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tap to jump to the open debts, where the late ones show a red chip.
+  Widget _overdueBanner(ExpenseProvider provider, int count) {
+    const color = CupertinoColors.systemOrange;
+    return GestureDetector(
+      onTap: () => setState(() {
+        _mode = _Mode.active;
+        _limit = 15;
+      }),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          border: Border.all(color: color),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              CupertinoIcons.exclamationmark_triangle_fill,
+              color: color,
+              size: 16,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                provider.tf('{count} overdue', {'count': '$count'}),
+                style: const TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
             ),
+            const Icon(CupertinoIcons.chevron_right, color: color, size: 16),
           ],
         ),
       ),
@@ -356,6 +390,13 @@ class _DebtsScreenState extends State<DebtsScreen> {
     bool isDark,
   ) {
     final format = provider.moneyFormat;
+    var total = 0.0;
+    var paid = 0.0;
+    for (final d in person.debts) {
+      total += d.amount;
+      paid += provider.paidOf(d);
+    }
+    final repaid = total <= 0 ? 0.0 : (paid / total).clamp(0.0, 1.0);
     return GestureDetector(
       onTap: () => showPersonDebtsSheet(context, person),
       child: Container(
@@ -365,55 +406,92 @@ class _DebtsScreenState extends State<DebtsScreen> {
           color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Row(
+        child: Column(
           children: [
-            CircleAvatar(
-              child: Text(
-                person.name.isEmpty ? '?' : person.name.characters.first,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    person.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
-                  ),
-                  Text(
-                    '${person.debts.length} ${provider.t('open')}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
-                  ),
-                  if (person.nextDue != null)
-                    _dueChip(provider, person.nextDue!),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Row(
               children: [
-                if (person.owedToMe > 0)
-                  Text(
-                    '+ ${format.format(person.owedToMe)}',
-                    style: const TextStyle(
-                      color: CupertinoColors.activeGreen,
-                      fontWeight: FontWeight.w600,
-                    ),
+                CircleAvatar(
+                  child: Text(
+                    person.name.isEmpty ? '?' : person.name.characters.first,
                   ),
-                if (person.iOwe > 0)
-                  Text(
-                    '- ${format.format(person.iOwe)}',
-                    style: const TextStyle(
-                      color: CupertinoColors.destructiveRed,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        person.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                      ),
+                      Text(
+                        '${person.debts.length} ${provider.t('open')}',
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+                      if (person.nextDue != null)
+                        _dueChip(provider, person.nextDue!),
+                    ],
                   ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (person.owedToMe > 0) ...[
+                      Text(
+                        provider.t('Owed to Me'),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 11,
+                        ),
+                      ),
+                      Text(
+                        format.format(person.owedToMe),
+                        style: const TextStyle(
+                          color: CupertinoColors.activeGreen,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                    if (person.iOwe > 0) ...[
+                      Text(
+                        provider.t('I Owe'),
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 11,
+                        ),
+                      ),
+                      Text(
+                        format.format(person.iOwe),
+                        style: const TextStyle(
+                          color: CupertinoColors.destructiveRed,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
+            // How much of it has been paid back so far.
+            if (repaid > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: LinearProgressIndicator(
+                  value: repaid,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                  color: Theme.of(context).colorScheme.primary,
+                  backgroundColor: Colors.grey.withValues(alpha: 0.2),
+                ),
+              ),
           ],
         ),
       ).animate().fade(),
@@ -481,40 +559,13 @@ class _DebtsScreenState extends State<DebtsScreen> {
         ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    _summaryCard(
-                      provider.t('Owed to Me'),
-                      format.format(owedToMe),
-                      CupertinoColors.activeGreen,
-                      CupertinoIcons.arrow_down_left,
-                      isDark,
-                    ),
-                    const SizedBox(width: 12),
-                    _summaryCard(
-                      provider.t('I Owe'),
-                      format.format(iOwe),
-                      CupertinoColors.destructiveRed,
-                      CupertinoIcons.arrow_up_right,
-                      isDark,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '${provider.t('Net Debt')}: ${format.format(netDebt)}',
-                  style: const TextStyle(color: Colors.grey, fontSize: 13),
-                ),
+                _buildHero(provider, format, owedToMe, iOwe, netDebt),
                 if (overdueCount > 0) ...[
-                  const SizedBox(height: 10),
-                  _pill(
-                    provider.tf('{count} overdue', {'count': '$overdueCount'}),
-                    CupertinoColors.systemOrange,
-                    CupertinoIcons.exclamationmark_triangle_fill,
-                  ),
+                  const SizedBox(height: 12),
+                  _overdueBanner(provider, overdueCount),
                 ],
               ],
             ).animate().fade().slideY(begin: -0.1, end: 0),
@@ -532,13 +583,13 @@ class _DebtsScreenState extends State<DebtsScreen> {
               child: CupertinoSlidingSegmentedControl<_Mode>(
                 groupValue: _mode,
                 children: {
-                  _Mode.active: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Text(provider.t('Active')),
-                  ),
                   _Mode.people: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Text(provider.t('By Person')),
+                  ),
+                  _Mode.active: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Text(provider.t('Active')),
                   ),
                   _Mode.settled: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
@@ -636,6 +687,19 @@ class _DebtsScreenState extends State<DebtsScreen> {
                 childCount: _mode == _Mode.people
                     ? people.length
                     : displayList.length + (hasMore ? 1 : 0),
+              ),
+            ),
+          ),
+        if (itemCount > 0 && !settledView)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(28, 4, 28, 0),
+              child: Text(
+                provider.t(
+                  'Lent money is already taken off what you can spend, and comes back when it is repaid.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
               ),
             ),
           ),

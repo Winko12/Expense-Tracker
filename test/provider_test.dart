@@ -589,7 +589,7 @@ void main() {
     expect(msg.contains('1,500'), isTrue);
     await p.addTransaction(_tx('x', 700, category: 'Food'));
     final r = p.reportFor(ReportPeriod.month, DateTime.now());
-    expect(r.expense, 700); // lending counts as money out
+    expect(r.expense, 700); // lending is not an expense
     expect(
       p.reportFor(ReportPeriod.week, DateTime.now()).transactionCount,
       greaterThanOrEqualTo(1),
@@ -675,5 +675,84 @@ void main() {
     await store.settings.delete('simpleMode');
     await restartApp();
     expect(_newProvider().simpleMode, isFalse);
+  });
+
+  test('debt: lent / borrowed money is not income or expense', () async {
+    await p.addTransaction(
+      _tx('pay', 5000, isExpense: false, category: 'Salary'),
+    );
+    await p.addDebt(debt('d1', 1000));
+    await p.addDebt(debt('b1', 300, owedToMe: false, name: 'Mya'));
+    expect(p.monthlyIncome, 5000);
+    expect(p.monthlyExpense, 0);
+    expect(p.walletBalance('Cash'), 5000 - 1000 + 300);
+    // money that is lent out cannot be spent; borrowed money can
+    expect(p.totalAvailableFunds, 5000 - 1000 + 300);
+    await p.addPayment(p.activeDebts.firstWhere((d) => d.id == 'd1'), 400);
+    expect(p.monthlyIncome, 5000);
+    expect(p.monthlyExpense, 0);
+    expect(p.totalAvailableFunds, 5000 - 1000 + 300 + 400);
+  });
+
+  test('debt: rows saved by an older version are repaired once', () async {
+    await p.addTransaction(_tx('debt_old', 700));
+    await p.addTransaction(_tx('dpay_old', 200, isExpense: false));
+    await p.addTransaction(_tx('lunch', 50));
+    expect(p.monthlyExpense, 750);
+    await p.repairDebtRows();
+    expect(p.monthlyExpense, 50);
+    expect(p.monthlyIncome, 0);
+    expect(p.walletBalance('Cash'), -700 + 200 - 50); // balances unchanged
+    await p.repairDebtRows(); // running again changes nothing
+    expect(p.monthlyExpense, 50);
+  });
+
+  test('savings: earlier confirmed savings do not come back', () async {
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1, 15);
+    await p.addTransaction(
+      _tx('old', 1000, isExpense: false, category: 'Salary', date: lastMonth),
+    );
+    expect(p.realRollover, 1000);
+    final start = p.budgetStartDate;
+    final prev = DateTime(start.year, start.month - 1, start.day);
+    final prevKey = prev.year * 10000 + prev.month * 100 + prev.day;
+    await store.settings.put('savingsLog', <String, Object?>{
+      '$prevKey': <String, Object?>{
+        'total': 300.0,
+        'parts': <String, Object?>{},
+      },
+    });
+    expect(p.reservedSavingsBefore(p.budgetStartDate), 300);
+    expect(p.realRollover, 700);
+    expect(p.totalAvailableFunds, 700);
+  });
+
+  test('wallet: opening balance is carried money, not income', () async {
+    final cash = p.rawWallets().firstWhere((w) => w.name == 'Cash');
+    await p.addTransaction(_tx('lunch', 100));
+    await p.setOpeningBalance(cash, 5000);
+    expect(p.walletBalance('Cash'), 4900);
+    expect(p.monthlyIncome, 0);
+    expect(p.realRollover, 5000);
+    expect(p.totalAvailableFunds, 5000);
+    await p.setOpeningBalance(cash, 3000); // changes the same entry
+    expect(p.walletBalance('Cash'), 2900);
+    expect(p.transactions.where((t) => t.id.startsWith('opening_')).length, 1);
+    await p.setOpeningBalance(cash, 0); // removes it
+    expect(p.walletBalance('Cash'), -100);
+  });
+
+  test('wallet: balance adjustment matches the real money', () async {
+    final cash = p.rawWallets().firstWhere((w) => w.name == 'Cash');
+    await p.addTransaction(
+      _tx('pay', 1000, isExpense: false, category: 'Salary'),
+    );
+    expect(await p.adjustWalletBalance(cash, 1000), 0); // already equal
+    expect(await p.adjustWalletBalance(cash, 850), -150); // forgot to record
+    expect(p.walletBalanceNow('Cash'), 850);
+    expect(p.monthlyExpense, 150);
+    expect(await p.adjustWalletBalance(cash, 900), 50);
+    expect(p.walletBalanceNow('Cash'), 900);
   });
 }

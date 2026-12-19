@@ -243,6 +243,11 @@ class AppStrings {
     'Coming up': 'လာမည့် ပုံမှန်ကုန်ကျစရိတ်',
     'Cycle and savings rule': 'ဘတ်ဂျက်ကာလနှင့် စုငွေစည်းမျဉ်း',
     'Over by {amount}': '{amount} ကျော်နေသည်',
+    'On': 'ဖွင့်ထား',
+    'Reminders': 'သတိပေးချက်များ',
+    'Reminders & Security': 'သတိပေးချက်နှင့် လုံခြုံရေး',
+    'Lent money is already taken off what you can spend, and comes back when it is repaid.':
+        'ချေးထားတဲ့ငွေကို "သုံးလို့ရတဲ့ငွေ" ထဲကနေ နှုတ်ပြီးသား ဖြစ်ပါတယ်။ ပြန်ရတဲ့အခါ ပြန်တိုးပါမယ်။',
     'Opening balance': 'စတင်လက်ကျန်ငွေ',
     'Balance adjustment': 'လက်ကျန်ညှိခြင်း',
     'Balance now': 'လက်ရှိ လက်ကျန်ငွေ',

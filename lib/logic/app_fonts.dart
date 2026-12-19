@@ -36,8 +36,6 @@ class AppFonts {
     FontChoice('notosans', 'MyanmarNotoSans', 'Noto Sans Myanmar'),
     FontChoice('padauk', 'MyanmarPadauk', 'Padauk'),
     FontChoice('notoserif', 'MyanmarNotoSerif', 'Noto Serif Myanmar'),
-    FontChoice('Cherry_Unicode', 'Cherry_Unicode', 'Cherry'),
-    FontChoice('Jasmine_Unicode', 'Jasmine_Unicode', 'Jasmine'),
   ];
 
   /// Text size steps: small, normal, large, extra large.

@@ -18,19 +18,20 @@ import '../logic/csv_import.dart';
 import '../providers/expense_provider.dart';
 import '../services/backup_codec.dart';
 import '../services/backup_service.dart';
-import 'category_budgets_screen.dart';
 import 'category_settings_screen.dart';
 import 'font_settings_screen.dart';
-import 'goals_screen.dart';
 import 'guide_screen.dart';
-import 'recurring_screen.dart';
-import 'reports_screen.dart';
 import 'templates_screen.dart';
 import 'wallet_settings_screen.dart';
 import '../widgets/common/app_toast.dart';
 
+/// The four groups on the Settings tab.
+enum SettingsGroup { appearance, money, security, data }
+
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  /// null = the Settings tab itself; otherwise the page of that group.
+  final SettingsGroup? group;
+  const SettingsScreen({super.key, this.group});
 
   Future<void> _exportAndShareCSV(
     BuildContext context,
@@ -450,8 +451,227 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
+    switch (group) {
+      case null:
+        return _buildHome(context, provider);
+      case SettingsGroup.appearance:
+        return _groupPage(context, provider.t('Appearance'), [
+          _section(context, [
+            _buildIOSListTile(
+              icon: CupertinoIcons.globe,
+              iconColor: Colors.blue,
+              title: provider.t('Language'),
+              trailingText: provider.isBurmese ? 'မြန်မာ' : 'English',
+              onTap: () => provider.toggleLanguage(),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.textformat,
+              iconColor: Colors.deepOrange,
+              title: provider.t('Fonts'),
+              trailingText: AppFonts.englishById(provider.englishFontId).label,
+              onTap: () => Navigator.push(
+                context,
+                CupertinoPageRoute(
+                  builder: (context) => const FontSettingsScreen(),
+                ),
+              ),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.money_dollar_circle_fill,
+              iconColor: Colors.green,
+              title: provider.t('Currency Symbol'),
+              trailingText: provider.currencySymbol,
+              onTap: () => _showCurrencyDialog(context, provider),
+            ),
+            _buildSwitchTile(
+              icon: CupertinoIcons.square_grid_2x2_fill,
+              iconColor: Colors.teal,
+              title: provider.t('Simple view'),
+              value: provider.simpleMode,
+              onChanged: provider.setSimpleMode,
+            ),
+          ]).animate().fade(delay: 50.ms).slideY(begin: 0.1, end: 0),
+        ]);
+      case SettingsGroup.money:
+        return _groupPage(context, provider.t('Money Setup'), [
+          _section(context, [
+            _buildIOSListTile(
+              icon: CupertinoIcons.square_list_fill,
+              iconColor: Colors.orange,
+              title: provider.t('Manage Categories'),
+              onTap: () => Navigator.push(
+                context,
+                CupertinoPageRoute(
+                  builder: (context) => const CategorySettingsScreen(),
+                ),
+              ),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.creditcard_fill,
+              iconColor: Colors.purple,
+              title: provider.t('Manage Wallets'),
+              onTap: () => Navigator.push(
+                context,
+                CupertinoPageRoute(
+                  builder: (context) => const WalletSettingsScreen(),
+                ),
+              ),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.star_fill,
+              iconColor: Colors.amber,
+              title: provider.t('Templates'),
+              onTap: () => Navigator.push(
+                context,
+                CupertinoPageRoute(
+                  builder: (context) => const TemplatesScreen(),
+                ),
+              ),
+            ),
+          ]).animate().fade(delay: 100.ms).slideY(begin: 0.1, end: 0),
+        ]);
+      case SettingsGroup.security:
+        return _groupPage(context, provider.t('Reminders & Security'), [
+          _sectionTitle(provider.t('Reminders')),
+          _section(context, [
+            _buildIOSListTile(
+              icon: CupertinoIcons.bell_circle_fill,
+              iconColor: Colors.orange,
+              title: provider.t('Report Reminder'),
+              trailingText: _reportReminderLabel(provider),
+              onTap: () => _pickReportReminder(context, provider),
+            ),
+            _buildSwitchTile(
+              icon: CupertinoIcons.bell_fill,
+              iconColor: Colors.pink,
+              title: provider.t('Daily Reminder'),
+              value: provider.reminderEnabled,
+              onChanged: (v) => _toggleReminder(context, provider, v),
+            ),
+            if (provider.reminderEnabled)
+              _buildIOSListTile(
+                icon: CupertinoIcons.clock_fill,
+                iconColor: Colors.blueGrey,
+                title: provider.t('Reminder Time'),
+                trailingText: TimeOfDay(
+                  hour: provider.reminderHour,
+                  minute: provider.reminderMinute,
+                ).format(context),
+                onTap: () => _pickReminderTime(context, provider),
+              ),
+          ]).animate().fade(delay: 150.ms).slideY(begin: 0.1, end: 0),
+
+          const SizedBox(height: 28),
+          _sectionTitle(provider.t('Privacy & Security')),
+          _section(context, [
+            _buildSwitchTile(
+              icon: CupertinoIcons.lock_fill,
+              iconColor: Colors.grey,
+              title: provider.t('App Lock'),
+              value: provider.appLockEnabled,
+              onChanged: (v) => _toggleAppLock(context, provider, v),
+            ),
+            if (provider.appLockEnabled)
+              _buildIOSListTile(
+                icon: CupertinoIcons.timer,
+                iconColor: Colors.blueGrey,
+                title: provider.t('Auto-lock'),
+                trailingText: _autoLockLabel(
+                  provider,
+                  provider.autoLockSeconds,
+                ),
+                onTap: () => _pickAutoLock(context, provider),
+              ),
+            _buildSwitchTile(
+              icon: CupertinoIcons.eye_slash_fill,
+              iconColor: Colors.deepPurple,
+              title: provider.t('Privacy Mode'),
+              value: provider.privacyMode,
+              onChanged: provider.setPrivacyMode,
+            ),
+            _buildSwitchTile(
+              icon: CupertinoIcons.camera_viewfinder,
+              iconColor: Colors.red,
+              title: provider.t('Block Screenshots'),
+              value: provider.screenSecure,
+              onChanged: provider.setScreenSecure,
+            ),
+          ]).animate().fade(delay: 200.ms).slideY(begin: 0.1, end: 0),
+        ]);
+      case SettingsGroup.data:
+        return _groupPage(context, provider.t('Data'), [
+          _section(context, [
+            _buildIOSListTile(
+              icon: CupertinoIcons.share_up,
+              iconColor: Colors.teal,
+              title: provider.t('Export Data (CSV)'),
+              onTap: () => _exportAndShareCSV(context, provider),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.cloud_upload_fill,
+              iconColor: Colors.blue,
+              title: provider.t('Export Backup (JSON)'),
+              onTap: () => _exportBackup(context, provider),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.cloud_download_fill,
+              iconColor: Colors.cyan,
+              title: provider.t('Restore Backup (JSON)'),
+              onTap: () => _restoreBackup(context, provider),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.doc_text_fill,
+              iconColor: Colors.brown,
+              title: provider.t('Import CSV'),
+              onTap: () => _importCsv(context, provider),
+            ),
+            _buildIOSListTile(
+              icon: CupertinoIcons.heart_fill,
+              iconColor: Colors.pink,
+              title: provider.t('Check data health'),
+              onTap: () => _checkDataHealth(context, provider),
+            ),
+          ]).animate().fade(delay: 250.ms).slideY(begin: 0.1, end: 0),
+
+          const SizedBox(height: 28),
+          _sectionTitle(provider.t('Danger Zone')),
+          _section(context, [
+            _buildIOSListTile(
+              icon: CupertinoIcons.trash_fill,
+              iconColor: CupertinoColors.destructiveRed,
+              title: provider.t('Clear All Data'),
+              isDestructive: true,
+              onTap: () => _confirmClearData(context, provider),
+            ),
+          ]).animate().fade(delay: 350.ms).slideY(begin: 0.1, end: 0),
+        ]);
+    }
+  }
+
+  /// The Settings tab: four groups, each opens its own page.
+  Widget _buildHome(BuildContext context, ExpenseProvider provider) {
+    Widget groupTile(
+      IconData icon,
+      Color color,
+      String title,
+      String summary,
+      SettingsGroup g,
+    ) {
+      return _section(context, [
+        _buildIOSListTile(
+          icon: icon,
+          iconColor: color,
+          title: title,
+          subtitle: summary,
+          onTap: () => Navigator.push(
+            context,
+            CupertinoPageRoute(builder: (_) => SettingsScreen(group: g)),
+          ),
+        ),
+      ]);
+    }
+
     return ListView(
-      // padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top + kToolbarHeight - 30,
         left: 16,
@@ -459,211 +679,40 @@ class SettingsScreen extends StatelessWidget {
         bottom: 20,
       ),
       children: [
-        _sectionTitle(provider.t('Appearance')),
-        _section(context, [
-          _buildIOSListTile(
-            icon: CupertinoIcons.globe,
-            iconColor: Colors.blue,
-            title: provider.t('Language'),
-            trailingText: provider.isBurmese ? 'မြန်မာ' : 'English',
-            onTap: () => provider.toggleLanguage(),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.textformat,
-            iconColor: Colors.deepOrange,
-            title: provider.t('Fonts'),
-            trailingText: AppFonts.englishById(provider.englishFontId).label,
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(
-                builder: (context) => const FontSettingsScreen(),
-              ),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.money_dollar_circle_fill,
-            iconColor: Colors.green,
-            title: provider.t('Currency Symbol'),
-            trailingText: provider.currencySymbol,
-            onTap: () => _showCurrencyDialog(context, provider),
-          ),
-          _buildSwitchTile(
-            icon: CupertinoIcons.square_grid_2x2_fill,
-            iconColor: Colors.teal,
-            title: provider.t('Simple view'),
-            value: provider.simpleMode,
-            onChanged: provider.setSimpleMode,
-          ),
-        ]).animate().fade(delay: 50.ms).slideY(begin: 0.1, end: 0),
-        const SizedBox(height: 28),
-        _sectionTitle(provider.t('Money Setup')),
-        _section(context, [
-          _buildIOSListTile(
-            icon: CupertinoIcons.square_list_fill,
-            iconColor: Colors.orange,
-            title: provider.t('Manage Categories'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(
-                builder: (context) => const CategorySettingsScreen(),
-              ),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.creditcard_fill,
-            iconColor: Colors.purple,
-            title: provider.t('Manage Wallets'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(
-                builder: (context) => const WalletSettingsScreen(),
-              ),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.chart_bar_alt_fill,
-            iconColor: Colors.redAccent,
-            title: provider.t('Category Budgets'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(
-                builder: (context) => const CategoryBudgetsScreen(),
-              ),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.flag_fill,
-            iconColor: Colors.teal,
-            title: provider.t('Savings Goals'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(builder: (context) => const GoalsScreen()),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.arrow_2_circlepath,
-            iconColor: Colors.indigo,
-            title: provider.t('Recurring Transactions'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(builder: (context) => const RecurringScreen()),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.star_fill,
-            iconColor: Colors.amber,
-            title: provider.t('Templates'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(builder: (context) => const TemplatesScreen()),
-            ),
-          ),
-        ]).animate().fade(delay: 100.ms).slideY(begin: 0.1, end: 0),
-        const SizedBox(height: 28),
-        _sectionTitle(provider.t('Reports & Reminders')),
-        _section(context, [
-          _buildIOSListTile(
-            icon: CupertinoIcons.doc_chart_fill,
-            iconColor: Colors.green,
-            title: provider.t('Reports'),
-            onTap: () => Navigator.push(
-              context,
-              CupertinoPageRoute(builder: (context) => const ReportsScreen()),
-            ),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.bell_circle_fill,
-            iconColor: Colors.orange,
-            title: provider.t('Report Reminder'),
-            trailingText: _reportReminderLabel(provider),
-            onTap: () => _pickReportReminder(context, provider),
-          ),
-          _buildSwitchTile(
-            icon: CupertinoIcons.bell_fill,
-            iconColor: Colors.pink,
-            title: provider.t('Daily Reminder'),
-            value: provider.reminderEnabled,
-            onChanged: (v) => _toggleReminder(context, provider, v),
-          ),
-          if (provider.reminderEnabled)
-            _buildIOSListTile(
-              icon: CupertinoIcons.clock_fill,
-              iconColor: Colors.blueGrey,
-              title: provider.t('Reminder Time'),
-              trailingText: TimeOfDay(
-                hour: provider.reminderHour,
-                minute: provider.reminderMinute,
-              ).format(context),
-              onTap: () => _pickReminderTime(context, provider),
-            ),
-        ]).animate().fade(delay: 150.ms).slideY(begin: 0.1, end: 0),
-        const SizedBox(height: 28),
-        _sectionTitle(provider.t('Privacy & Security')),
-        _section(context, [
-          _buildSwitchTile(
-            icon: CupertinoIcons.lock_fill,
-            iconColor: Colors.grey,
-            title: provider.t('App Lock'),
-            value: provider.appLockEnabled,
-            onChanged: (v) => _toggleAppLock(context, provider, v),
-          ),
-          if (provider.appLockEnabled)
-            _buildIOSListTile(
-              icon: CupertinoIcons.timer,
-              iconColor: Colors.blueGrey,
-              title: provider.t('Auto-lock'),
-              trailingText: _autoLockLabel(provider, provider.autoLockSeconds),
-              onTap: () => _pickAutoLock(context, provider),
-            ),
-          _buildSwitchTile(
-            icon: CupertinoIcons.eye_slash_fill,
-            iconColor: Colors.deepPurple,
-            title: provider.t('Privacy Mode'),
-            value: provider.privacyMode,
-            onChanged: provider.setPrivacyMode,
-          ),
-          _buildSwitchTile(
-            icon: CupertinoIcons.camera_viewfinder,
-            iconColor: Colors.red,
-            title: provider.t('Block Screenshots'),
-            value: provider.screenSecure,
-            onChanged: provider.setScreenSecure,
-          ),
-        ]).animate().fade(delay: 200.ms).slideY(begin: 0.1, end: 0),
-        const SizedBox(height: 28),
-        _sectionTitle(provider.t('Data')),
-        _section(context, [
-          _buildIOSListTile(
-            icon: CupertinoIcons.share_up,
-            iconColor: Colors.teal,
-            title: provider.t('Export Data (CSV)'),
-            onTap: () => _exportAndShareCSV(context, provider),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.cloud_upload_fill,
-            iconColor: Colors.blue,
-            title: provider.t('Export Backup (JSON)'),
-            onTap: () => _exportBackup(context, provider),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.cloud_download_fill,
-            iconColor: Colors.cyan,
-            title: provider.t('Restore Backup (JSON)'),
-            onTap: () => _restoreBackup(context, provider),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.doc_text_fill,
-            iconColor: Colors.brown,
-            title: provider.t('Import CSV'),
-            onTap: () => _importCsv(context, provider),
-          ),
-          _buildIOSListTile(
-            icon: CupertinoIcons.heart_fill,
-            iconColor: Colors.pink,
-            title: provider.t('Check data health'),
-            onTap: () => _checkDataHealth(context, provider),
-          ),
-        ]).animate().fade(delay: 250.ms).slideY(begin: 0.1, end: 0),
+        groupTile(
+          CupertinoIcons.paintbrush_fill,
+          Colors.blue,
+          provider.t('Appearance'),
+          '${provider.isBurmese ? 'မြန်မာ' : 'English'} · '
+          '${provider.currencySymbol}',
+          SettingsGroup.appearance,
+        ),
+        const SizedBox(height: 12),
+        groupTile(
+          CupertinoIcons.creditcard_fill,
+          Colors.purple,
+          provider.t('Money Setup'),
+          '${provider.t('Wallets')} ${provider.activeWallets.length} · '
+          '${provider.t('Templates')} ${provider.templates.length}',
+          SettingsGroup.money,
+        ),
+        const SizedBox(height: 12),
+        groupTile(
+          CupertinoIcons.lock_shield_fill,
+          Colors.orange,
+          provider.t('Reminders & Security'),
+          '${provider.t('App Lock')}: '
+          '${provider.t(provider.appLockEnabled ? 'On' : 'Off')}',
+          SettingsGroup.security,
+        ),
+        const SizedBox(height: 12),
+        groupTile(
+          CupertinoIcons.archivebox_fill,
+          Colors.teal,
+          provider.t('Data'),
+          'CSV · JSON',
+          SettingsGroup.data,
+        ),
         const SizedBox(height: 28),
         _sectionTitle(provider.t('Help & Support')),
         _section(context, [
@@ -685,18 +734,38 @@ class SettingsScreen extends StatelessWidget {
             onTap: _launchTelegram,
           ),
         ]).animate().fade(delay: 300.ms).slideY(begin: 0.1, end: 0),
-        const SizedBox(height: 28),
-        _sectionTitle(provider.t('Danger Zone')),
-        _section(context, [
-          _buildIOSListTile(
-            icon: CupertinoIcons.trash_fill,
-            iconColor: CupertinoColors.destructiveRed,
-            title: provider.t('Clear All Data'),
-            isDestructive: true,
-            onTap: () => _confirmClearData(context, provider),
-          ),
-        ]).animate().fade(delay: 350.ms).slideY(begin: 0.1, end: 0),
       ],
+    );
+  }
+
+  /// A page for one group: same background as the other pushed screens.
+  Widget _groupPage(BuildContext context, String title, List<Widget> children) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
+              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: children,
+        ),
+      ),
     );
   }
 
@@ -768,6 +837,7 @@ class SettingsScreen extends StatelessWidget {
     required Color iconColor,
     required String title,
     String? trailingText,
+    String? subtitle,
     bool isDestructive = false,
     required VoidCallback onTap,
   }) {
@@ -791,6 +861,12 @@ class SettingsScreen extends StatelessWidget {
             color: isDestructive ? CupertinoColors.destructiveRed : null,
           ),
         ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

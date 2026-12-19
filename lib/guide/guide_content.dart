@@ -197,8 +197,8 @@ const List<GuideChapter> guideChapters = [
             'နောက်တစ်ခါ ပုံစံခွက်က စာရင်းထည့်စာမျက်နှာထိပ်မှာ chip အဖြစ်ပေါ်လာပါမယ်။ နှိပ်ရင် ဖောင်ကို ဖြည့်ပေးပါတယ်။',
           ),
           Bi(
-            'Settings → Templates lists them all. Tap "+" on a row to add it right now.',
-            'ဆက်တင်များ → ပုံစံခွက်များ မှာ အားလုံးကို တွေ့ပါမယ်။ အတန်းတစ်ခုပေါ်က "+" ကို နှိပ်ရင် ယခုပဲ ထည့်ပေးပါတယ်။',
+            'Settings → Money Setup → Templates lists them all. Tap "+" on a row to add it right now.',
+            'ဆက်တင်များ → ငွေကြေးစီစဉ်မှု → ပုံစံခွက်များ မှာ အားလုံးကို တွေ့ပါမယ်။ အတန်းတစ်ခုပေါ်က "+" ကို နှိပ်ရင် ယခုပဲ ထည့်ပေးပါတယ်။',
           ),
           Bi(
             'On any entry, tap its round icon and choose "Repeat today" to copy it with today\'s date.',
@@ -331,8 +331,8 @@ const List<GuideChapter> guideChapters = [
         ),
         steps: [
           Bi(
-            'Settings → "Manage Wallets".',
-            'ဆက်တင်များ → "ပိုက်ဆံအိတ်များစီမံရန်"။',
+            'Settings → Money Setup → "Manage Wallets".',
+            'ဆက်တင်များ → ငွေကြေးစီစဉ်မှု → "ပိုက်ဆံအိတ်များစီမံရန်"။',
           ),
           Bi(
             'Tap + to add a wallet. Tap a wallet to rename it. Swipe it to delete it.',
@@ -405,8 +405,8 @@ const List<GuideChapter> guideChapters = [
         ),
         steps: [
           Bi(
-            'Settings → "Manage Categories".',
-            'ဆက်တင်များ → "အမျိုးအစားများစီမံရန်"။',
+            'Settings → Money Setup → "Manage Categories".',
+            'ဆက်တင်များ → ငွေကြေးစီစဉ်မှု → "အမျိုးအစားများစီမံရန်"။',
           ),
           Bi(
             'Switch between Expense and Income, tap + to add one.',
@@ -534,8 +534,8 @@ const List<GuideChapter> guideChapters = [
         ),
         steps: [
           Bi(
-            'Settings → "Category Budgets".',
-            'ဆက်တင်များ → "အမျိုးအစားအလိုက် ဘတ်ဂျက်"။',
+            'Budget tab → "Edit" next to "Category Budgets".',
+            'ဘတ်ဂျက် tab → "အမျိုးအစားအလိုက် ဘတ်ဂျက်" ဘေးက "ပြင်ရန်"။',
           ),
           Bi(
             'Tap a category and type its monthly limit. An empty value removes the limit.',
@@ -601,8 +601,8 @@ const List<GuideChapter> guideChapters = [
         ),
         steps: [
           Bi(
-            'Settings → "Recurring Transactions", tap +.',
-            'ဆက်တင်များ → "ပုံမှန်ပြန်ဖြစ်သော စာရင်းများ"၊ + နှိပ်ပါ။',
+            'Budget tab → "Recurring", tap +.',
+            'ဘတ်ဂျက် tab → "ပုံမှန်စာရင်း"၊ + နှိပ်ပါ။',
           ),
           Bi(
             'Choose Expense or Income, title, amount, category and wallet.',
@@ -792,8 +792,8 @@ const List<GuideChapter> guideChapters = [
         ),
         steps: [
           Bi(
-            'Settings → "Savings Goals", tap +.',
-            'ဆက်တင်များ → "စုငွေရည်မှန်းချက်များ"၊ + နှိပ်ပါ။',
+            'Budget tab → "Savings Goals", tap +.',
+            'ဘတ်ဂျက် tab → "စုငွေရည်မှန်းချက်များ"၊ + နှိပ်ပါ။',
           ),
           Bi(
             'Type the name and the target amount. A deadline is optional.',
@@ -893,8 +893,8 @@ const List<GuideChapter> guideChapters = [
         ),
         steps: [
           Bi(
-            'Open it from the "Reports" card on the Stats tab, or Settings → "Reports".',
-            'စာရင်းဇယား tab ထဲက "အစီရင်ခံစာများ" ကဒ်ကနေ ဖွင့်ပါ၊ ဒါမှမဟုတ် ဆက်တင်များ → "အစီရင်ခံစာများ"။',
+            'Open it from the "Reports" card on the Stats tab.',
+            'စာရင်းဇယား tab ထဲက "အစီရင်ခံစာများ" ကဒ်ကနေ ဖွင့်ပါ။',
           ),
           Bi(
             'Choose "Week", "Month" or "Year".',
