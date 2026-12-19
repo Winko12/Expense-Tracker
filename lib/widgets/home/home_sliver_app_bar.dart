@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../providers/expense_provider.dart';
 import 'filter_bottom_sheet.dart';
+import '../../theme/app_colors.dart';
 
 class HomeSliverAppBar extends StatelessWidget {
   final ExpenseProvider provider;
@@ -36,9 +37,7 @@ class HomeSliverAppBar extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
           child: Container(
-            color: isDark
-                ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+            color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
           ),
         ),
       ),

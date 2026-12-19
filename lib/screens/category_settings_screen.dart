@@ -10,6 +10,7 @@ import '../models/category_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/help_button.dart';
 import '../widgets/common/app_toast.dart';
+import '../theme/app_colors.dart';
 
 class CategorySettingsScreen extends StatefulWidget {
   const CategorySettingsScreen({super.key});
@@ -90,19 +91,9 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
         .toList();
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
-              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.pageOf(isDark)),
       child: Scaffold(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? Colors.black
-            : const Color(0xFFF2F2F7),
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(
             provider.t('Manage Categories'),
@@ -114,16 +105,14 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
               child: Container(
-                color: isDark
-                    ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                    : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+                color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
               ),
             ),
           ),
           actions: [
             const HelpButton(chapter: 'categories'),
             IconButton(
-              icon: const Icon(CupertinoIcons.add, color: Colors.blue),
+              icon: const Icon(CupertinoIcons.add, color: AppColors.accent),
               onPressed: () => _showCategoryDialog(context, provider),
             ),
           ],
@@ -203,7 +192,7 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
               background: Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: CupertinoColors.destructiveRed,
+                  color: AppColors.negative,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.centerRight,
@@ -214,9 +203,7 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
               child: Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF1C1C1E)
-                      : Colors.white,
+                  color: AppColors.of(context).card,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Material(

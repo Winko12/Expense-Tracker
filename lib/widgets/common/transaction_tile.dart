@@ -10,6 +10,7 @@ import '../../models/transaction.dart';
 import '../../providers/expense_provider.dart';
 import '../../screens/add_transaction_screen.dart';
 import 'app_toast.dart';
+import '../../theme/app_colors.dart';
 
 class TransactionTile extends StatelessWidget {
   final Transaction tx;
@@ -55,9 +56,7 @@ class TransactionTile extends StatelessWidget {
               '${provider.t(tx.isExpense ? 'Expense' : 'Income')}: ${format.format(tx.amount)}',
               style: TextStyle(
                 fontSize: 18,
-                color: tx.isExpense
-                    ? CupertinoColors.destructiveRed
-                    : CupertinoColors.activeGreen,
+                color: tx.isExpense ? AppColors.negative : AppColors.positive,
               ),
             ),
             const SizedBox(height: 10),
@@ -143,8 +142,8 @@ class TransactionTile extends StatelessWidget {
     final color = tx.isTransfer
         ? const Color(0xFF8E8E93)
         : tx.isExpense
-        ? const Color(0xFFFF3B30)
-        : const Color(0xFF34C759);
+        ? AppColors.negative
+        : AppColors.positive;
 
     return Dismissible(
       key: Key(tx.id),
@@ -208,17 +207,8 @@ class TransactionTile extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF1C1C1E)
-                  : Colors.white,
+              color: AppColors.of(context).card,
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
             child: Row(
               children: [

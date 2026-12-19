@@ -15,6 +15,7 @@ import '../models/transaction.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/common/ios_form_elements.dart'; // IMPORT EXTRACTED WIDGETS!
 import '../widgets/common/app_toast.dart';
+import '../theme/app_colors.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? existingTransaction;
@@ -259,7 +260,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ? CupertinoIcons.minus_circle
                     : CupertinoIcons.plus_circle,
                 size: 16,
-                color: t.isExpense ? Colors.red : Colors.green,
+                color: t.isExpense ? AppColors.negative : AppColors.positive,
               ),
               label: Text(
                 t.amount > 0
@@ -290,7 +291,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   Widget _buildNoteAndReceipt(ExpenseProvider provider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final cardColor = AppColors.cardOf(isDark);
     final path = _receiptPath;
     return Column(
       children: [
@@ -338,7 +339,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       tooltip: provider.t('Take photo'),
                       icon: const Icon(
                         CupertinoIcons.camera,
-                        color: Colors.blue,
+                        color: AppColors.accent,
                       ),
                       onPressed: () => _pickReceipt(ImageSource.camera),
                     ),
@@ -346,7 +347,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       tooltip: provider.t('Choose from gallery'),
                       icon: const Icon(
                         CupertinoIcons.photo,
-                        color: Colors.blue,
+                        color: AppColors.accent,
                       ),
                       onPressed: () => _pickReceipt(ImageSource.gallery),
                     ),
@@ -391,10 +392,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   // ---------------------------------------------------------------
   // Small building blocks of the form
   // ---------------------------------------------------------------
-  Color _cardColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF1C1C1E)
-      : Colors.white;
+  Color _cardColor(BuildContext context) => AppColors.of(context).card;
 
   Widget _section(String label, Widget child) {
     return Container(
@@ -484,7 +482,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           if (over) ...[
             const Icon(
               CupertinoIcons.exclamationmark_triangle_fill,
-              color: CupertinoColors.destructiveRed,
+              color: AppColors.negative,
               size: 16,
             ),
             const SizedBox(width: 8),
@@ -499,7 +497,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: over ? FontWeight.bold : FontWeight.normal,
-                color: over ? CupertinoColors.destructiveRed : Colors.grey,
+                color: over ? AppColors.negative : Colors.grey,
               ),
             ),
           ),
@@ -607,9 +605,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             child: Container(
               width: MediaQuery.of(context).size.width - 32,
               decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF2C2C2E)
-                    : Colors.white,
+                color: AppColors.of(context).card,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: ListView.builder(
@@ -697,15 +693,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final editing = widget.existingTransaction != null;
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
-              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.pageOf(isDark)),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
@@ -715,9 +703,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
               child: Container(
-                color: isDark
-                    ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                    : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+                color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
               ),
             ),
           ),
@@ -744,7 +730,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 icon: provider.hasTemplateLike(_draft())
                     ? const Icon(
                         CupertinoIcons.star_fill,
-                        color: Color(0xFFF5B301),
+                        color: AppColors.accent,
                       )
                     : const Icon(CupertinoIcons.star),
                 onPressed: () => _saveAsTemplate(provider),
@@ -864,7 +850,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             child: Text(
                               provider.t('Delete'),
                               style: const TextStyle(
-                                color: CupertinoColors.destructiveRed,
+                                color: AppColors.negative,
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),

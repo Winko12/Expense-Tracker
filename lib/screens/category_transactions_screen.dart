@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
 import '../widgets/common/transaction_tile.dart';
+import '../theme/app_colors.dart';
 
 class CategoryTransactionsScreen extends StatefulWidget {
   final String categoryName;
@@ -63,15 +64,7 @@ class _CategoryTransactionsScreenState
 
     // 1. THE BEAUTIFUL PALE GRADIENT WRAPPER
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
-              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.pageOf(isDark)),
       child: Scaffold(
         backgroundColor: Colors.transparent, // Let gradient shine
         extendBodyBehindAppBar: true, // Scroll under AppBar
@@ -87,9 +80,7 @@ class _CategoryTransactionsScreenState
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
               child: Container(
-                color: isDark
-                    ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                    : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+                color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
               ),
             ),
           ),

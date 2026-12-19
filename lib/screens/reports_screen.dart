@@ -11,6 +11,7 @@ import '../providers/expense_provider.dart';
 import '../services/pdf_service.dart';
 import '../widgets/reports/report_bars.dart';
 import '../widgets/help_button.dart';
+import '../theme/app_colors.dart';
 
 /// Weekly / monthly / yearly report: totals, comparison with the previous
 /// period, charts, categories, biggest expenses, wallets. Can be shared as
@@ -62,7 +63,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     margin: const EdgeInsets.only(bottom: 16),
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+      color: AppColors.cardOf(isDark),
       borderRadius: BorderRadius.circular(16),
     ),
     child: child,
@@ -205,7 +206,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       _stat(
                         p.t('Income'),
                         f.format(r.income),
-                        color: const Color(0xFF34C759),
+                        color: AppColors.positive,
                         sub: r.incomeChangePct == null
                             ? null
                             : pct(r.incomeChangePct!),
@@ -214,14 +215,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       _stat(
                         p.t('Expense'),
                         f.format(r.expense),
-                        color: const Color(0xFFFF3B30),
+                        color: AppColors.negative,
                         sub: r.expenseChangePct == null
                             ? null
                             : pct(r.expenseChangePct!),
                         // spending more than before is the thing to notice
                         subColor: (r.expenseChangePct ?? 0) > 0
-                            ? const Color(0xFFFF9500)
-                            : const Color(0xFF34C759),
+                            ? AppColors.negative
+                            : AppColors.positive,
                       ),
                     ],
                   ),

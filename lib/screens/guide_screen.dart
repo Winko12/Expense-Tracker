@@ -7,6 +7,7 @@ import '../guide/guide_icons.dart';
 import '../guide/guide_model.dart';
 import '../providers/expense_provider.dart';
 import 'guide_chapter_screen.dart';
+import '../theme/app_colors.dart';
 
 /// The user manual: all chapters, search and progress.
 class GuideScreen extends StatefulWidget {
@@ -144,7 +145,7 @@ class _GuideScreenState extends State<GuideScreen> {
             Container(
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                color: AppColors.cardOf(isDark),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Material(
@@ -171,7 +172,7 @@ class _GuideScreenState extends State<GuideScreen> {
                   trailing: p.isGuideDone(c.id)
                       ? const Icon(
                           CupertinoIcons.checkmark_circle_fill,
-                          color: Color(0xFF34C759),
+                          color: AppColors.positive,
                         )
                       : (p.guidePage(c.id) > 0
                             ? Text(

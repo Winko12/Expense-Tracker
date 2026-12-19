@@ -9,16 +9,17 @@ import '../../screens/main_screen.dart';
 import '../../screens/recurring_screen.dart';
 import '../../screens/templates_screen.dart';
 import '../common/transfer_bottom_sheet.dart';
+import '../../theme/app_colors.dart';
 
-const Color _green = Color(0xFF34C759);
-const Color _orange = Color(0xFFFF9500);
-const Color _red = Color(0xFFFF3B30);
-const Color _blue = Color(0xFF0A84FF);
+const Color _green = AppColors.positive;
+const Color _accent = AppColors.accent;
+const Color _red = AppColors.negative;
+const Color _blue = AppColors.accent;
 
 /// Colour for "how much of a limit is used".
 Color usageColor(double ratio) {
   if (ratio >= 1) return _red;
-  if (ratio >= 0.8) return _orange;
+  if (ratio >= 0.8) return _accent;
   return _green;
 }
 
@@ -39,7 +40,7 @@ class DashCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = Material(
-      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+      color: AppColors.cardOf(isDark),
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
@@ -148,11 +149,10 @@ class SafeToSpendCard extends StatelessWidget {
         : (provider.realCurrentMonthExpense > 0 ? 1.0 : 0.0);
     final overspent = remaining <= 0;
 
-    final colors = overspent
-        ? const [Color(0xFFFF453A), Color(0xFFD70015)]
-        : used >= 0.8
-        ? const [Color(0xFFFF9F0A), Color(0xFFFF6B00)]
-        : const [Color(0xFF3A82F6), Color(0xFF8B5CF6)];
+    // One coloured card per screen: Ink blue, or red when overspent.
+    final heroColor = overspent
+        ? AppColors.negative
+        : Theme.of(context).colorScheme.primary;
 
     final String title = overspent
         ? provider.t('Overspent!')
@@ -162,19 +162,8 @@ class SafeToSpendCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: heroColor,
         borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: colors.last.withValues(alpha: 0.35),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,7 +305,7 @@ class QuickActionsRow extends StatelessWidget {
             context,
             CupertinoIcons.square_on_square,
             provider.t('Templates'),
-            _orange,
+            _accent,
             () => Navigator.push(
               context,
               CupertinoPageRoute<void>(builder: (_) => const TemplatesScreen()),
@@ -469,7 +458,7 @@ class WalletsStrip extends StatelessWidget {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                  color: AppColors.cardOf(isDark),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -650,7 +639,7 @@ class GoalsCard extends StatelessWidget {
             onTap: () => _openGoals(context),
             child: Row(
               children: [
-                const Icon(CupertinoIcons.flag_fill, color: _orange),
+                const Icon(CupertinoIcons.flag_fill, color: _accent),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -795,13 +784,13 @@ class TryNextCard extends StatelessWidget {
       screen = const CategoryBudgetsScreen();
     } else if (provider.goals.isEmpty) {
       icon = CupertinoIcons.flag_fill;
-      color = _orange;
+      color = _accent;
       title = provider.t('Goals');
       body = provider.t('Save for something you want. Add a goal');
       screen = const GoalsScreen();
     } else if (provider.recurringItems.isEmpty) {
       icon = CupertinoIcons.repeat;
-      color = const Color(0xFFAF52DE);
+      color = AppColors.accent;
       title = provider.t('Recurring');
       body = provider.t('Bills and income that repeat');
       screen = const RecurringScreen();

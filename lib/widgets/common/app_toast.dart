@@ -35,8 +35,8 @@ class AppToast {
                 isError ? Icons.error_rounded : icon,
                 size: 20,
                 color: isError
-                    ? const Color(0xFFFF8A80)
-                    : const Color(0xFF4ADE9B),
+                    ? const Color(0xFFF87171)
+                    : const Color(0xFF4ADE80),
               ),
               const SizedBox(width: 12),
               Expanded(child: Text(message)),
@@ -63,10 +63,10 @@ class AppToast {
   static SnackBarThemeData theme(Brightness brightness) => SnackBarThemeData(
     behavior: SnackBarBehavior.floating,
     backgroundColor: brightness == Brightness.dark
-        ? const Color(0xFF252B45)
-        : const Color(0xFF1B2342),
+        ? const Color(0xFF232833)
+        : const Color(0xFF111827),
     contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
-    actionTextColor: const Color(0xFFA9B8FF),
+    actionTextColor: const Color(0xFF93A9F8),
     insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   );

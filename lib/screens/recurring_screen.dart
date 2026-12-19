@@ -8,6 +8,7 @@ import '../logic/recurring_math.dart';
 import '../models/recurring_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/help_button.dart';
+import '../theme/app_colors.dart';
 
 /// Rules that create a transaction automatically every week / month.
 class RecurringScreen extends StatelessWidget {
@@ -46,7 +47,7 @@ class RecurringScreen extends StatelessWidget {
           const HelpButton(chapter: 'recurring'),
           IconButton(
             tooltip: provider.t('Add Recurring'),
-            icon: const Icon(CupertinoIcons.add, color: Colors.blue),
+            icon: const Icon(CupertinoIcons.add, color: AppColors.accent),
             onPressed: () => _openForm(context, provider),
           ),
         ],
@@ -64,8 +65,8 @@ class RecurringScreen extends StatelessWidget {
               itemBuilder: (context, index) {
                 final item = items[index];
                 final color = item.isExpense
-                    ? const Color(0xFFFF3B30)
-                    : const Color(0xFF34C759);
+                    ? AppColors.negative
+                    : AppColors.positive;
                 final next = DateFormat(
                   'MMM dd, yyyy',
                 ).format(provider.nextOccurrenceOf(item));
@@ -94,7 +95,7 @@ class RecurringScreen extends StatelessWidget {
                   background: Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: CupertinoColors.destructiveRed,
+                      color: AppColors.negative,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.centerRight,
@@ -108,7 +109,7 @@ class RecurringScreen extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                      color: AppColors.cardOf(isDark),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Material(
@@ -419,7 +420,10 @@ class _RecurringFormState extends State<_RecurringForm> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           FilledButton(onPressed: _save, child: Text(p.t('Save'))),
         ],

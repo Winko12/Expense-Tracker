@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../logic/insights.dart';
 import '../../providers/expense_provider.dart';
+import '../../theme/app_colors.dart';
 
 /// Net worth and a few plain-language observations about the spending.
 class InsightsCard extends StatelessWidget {
@@ -92,7 +93,7 @@ class InsightsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        color: AppColors.cardOf(isDark),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -135,8 +136,8 @@ class InsightsCard extends StatelessWidget {
                           : CupertinoIcons.exclamationmark_circle_fill,
                       size: 18,
                       color: i.isPositive
-                          ? const Color(0xFF34C759)
-                          : const Color(0xFFFF9500),
+                          ? AppColors.positive
+                          : AppColors.negative,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

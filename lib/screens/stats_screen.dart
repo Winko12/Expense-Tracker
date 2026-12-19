@@ -15,6 +15,7 @@ import '../widgets/stats/trend_chart.dart';
 import '../widgets/stats/wallet_trend_card.dart';
 import 'category_transactions_screen.dart';
 import 'reports_screen.dart';
+import '../theme/app_colors.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -27,49 +28,11 @@ class _StatsScreenState extends State<StatsScreen> {
   bool _showExpense = true;
   bool _showAllCategories = false;
 
-  Color _getCategoryColor(String category) {
-    switch (category) {
-      case 'Food':
-        return const Color(0xFFFF9500);
-      case 'Transport':
-        return const Color(0xFF007AFF);
-      case 'Shopping':
-        return const Color(0xFFAF52DE);
-      case 'Bills':
-        return const Color(0xFFFF3B30);
-      case 'Entertainment':
-        return const Color(0xFF5856D6);
-      case 'Salary':
-        return const Color(0xFF34C759);
-      case 'Gift':
-        return const Color(0xFFFF2D55);
-      case 'Investment':
-        return const Color(0xFF5AC8FA);
-      default:
-        // Other / custom categories: a stable colour from the name, so two
-        // different categories never look the same grey.
-        const palette = [
-          Color(0xFF30B0C7),
-          Color(0xFFA2845E),
-          Color(0xFF32ADE6),
-          Color(0xFFFF6482),
-          Color(0xFF64D2FF),
-          Color(0xFFBF5AF2),
-          Color(0xFF63E6BE),
-          Color(0xFFFFD60A),
-        ];
-        var h = 0;
-        for (final c in category.codeUnits) {
-          h = (h * 31 + c) & 0x7fffffff;
-        }
-        return palette[h % palette.length];
-    }
-  }
+  /// One colour for every category: the name sits next to the bar, so the
+  /// colour does not need to tell categories apart.
+  Color _getCategoryColor(String category) => AppColors.accent;
 
-  Color _cardColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF1C1C1E)
-      : Colors.white;
+  Color _cardColor(BuildContext context) => AppColors.of(context).card;
 
   Future<void> _pickRange(
     BuildContext context,
@@ -213,19 +176,19 @@ class _StatsScreenState extends State<StatsScreen> {
               figure(
                 provider.t('Income'),
                 income,
-                const Color(0xFF34C759),
+                AppColors.positive,
                 CrossAxisAlignment.start,
               ),
               figure(
                 provider.t('Expense'),
                 expense,
-                const Color(0xFFFF3B30),
+                AppColors.negative,
                 CrossAxisAlignment.center,
               ),
               figure(
                 provider.t('Net'),
                 net,
-                net < 0 ? const Color(0xFFFF3B30) : null,
+                net < 0 ? AppColors.negative : null,
                 CrossAxisAlignment.end,
               ),
             ],
@@ -345,15 +308,6 @@ class _StatsScreenState extends State<StatsScreen> {
           children: [
             Row(
               children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     provider.t(entry.key),
@@ -424,12 +378,12 @@ class _StatsScreenState extends State<StatsScreen> {
           line(
             provider.t('Owed to Me'),
             '+ ${format.format(provider.activeOwedToMe)}',
-            color: const Color(0xFF34C759),
+            color: AppColors.positive,
           ),
           line(
             provider.t('I Owe'),
             '- ${format.format(provider.activeIOwe)}',
-            color: const Color(0xFFFF3B30),
+            color: AppColors.negative,
           ),
           const Divider(height: 20),
           line(
@@ -458,9 +412,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
                   child: Container(
-                    color: isDark
-                        ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                        : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+                    color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
                   ),
                 ),
               ),

@@ -24,6 +24,7 @@ import 'guide_screen.dart';
 import 'templates_screen.dart';
 import 'wallet_settings_screen.dart';
 import '../widgets/common/app_toast.dart';
+import '../theme/app_colors.dart';
 
 /// The four groups on the Settings tab.
 enum SettingsGroup { appearance, money, security, data }
@@ -459,7 +460,7 @@ class SettingsScreen extends StatelessWidget {
           _section(context, [
             _buildIOSListTile(
               icon: CupertinoIcons.globe,
-              iconColor: Colors.blue,
+              iconColor: AppColors.accent,
               title: provider.t('Language'),
               trailingText: provider.isBurmese ? 'မြန်မာ' : 'English',
               onTap: () => provider.toggleLanguage(),
@@ -478,14 +479,14 @@ class SettingsScreen extends StatelessWidget {
             ),
             _buildIOSListTile(
               icon: CupertinoIcons.money_dollar_circle_fill,
-              iconColor: Colors.green,
+              iconColor: AppColors.positive,
               title: provider.t('Currency Symbol'),
               trailingText: provider.currencySymbol,
               onTap: () => _showCurrencyDialog(context, provider),
             ),
             _buildSwitchTile(
               icon: CupertinoIcons.square_grid_2x2_fill,
-              iconColor: Colors.teal,
+              iconColor: AppColors.accent,
               title: provider.t('Simple view'),
               value: provider.simpleMode,
               onChanged: provider.setSimpleMode,
@@ -497,7 +498,7 @@ class SettingsScreen extends StatelessWidget {
           _section(context, [
             _buildIOSListTile(
               icon: CupertinoIcons.square_list_fill,
-              iconColor: Colors.orange,
+              iconColor: AppColors.accent,
               title: provider.t('Manage Categories'),
               onTap: () => Navigator.push(
                 context,
@@ -508,7 +509,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             _buildIOSListTile(
               icon: CupertinoIcons.creditcard_fill,
-              iconColor: Colors.purple,
+              iconColor: AppColors.accent,
               title: provider.t('Manage Wallets'),
               onTap: () => Navigator.push(
                 context,
@@ -519,7 +520,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             _buildIOSListTile(
               icon: CupertinoIcons.star_fill,
-              iconColor: Colors.amber,
+              iconColor: AppColors.accent,
               title: provider.t('Templates'),
               onTap: () => Navigator.push(
                 context,
@@ -536,14 +537,14 @@ class SettingsScreen extends StatelessWidget {
           _section(context, [
             _buildIOSListTile(
               icon: CupertinoIcons.bell_circle_fill,
-              iconColor: Colors.orange,
+              iconColor: AppColors.accent,
               title: provider.t('Report Reminder'),
               trailingText: _reportReminderLabel(provider),
               onTap: () => _pickReportReminder(context, provider),
             ),
             _buildSwitchTile(
               icon: CupertinoIcons.bell_fill,
-              iconColor: Colors.pink,
+              iconColor: AppColors.accent,
               title: provider.t('Daily Reminder'),
               value: provider.reminderEnabled,
               onChanged: (v) => _toggleReminder(context, provider, v),
@@ -591,7 +592,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             _buildSwitchTile(
               icon: CupertinoIcons.camera_viewfinder,
-              iconColor: Colors.red,
+              iconColor: AppColors.negative,
               title: provider.t('Block Screenshots'),
               value: provider.screenSecure,
               onChanged: provider.setScreenSecure,
@@ -603,13 +604,13 @@ class SettingsScreen extends StatelessWidget {
           _section(context, [
             _buildIOSListTile(
               icon: CupertinoIcons.share_up,
-              iconColor: Colors.teal,
+              iconColor: AppColors.accent,
               title: provider.t('Export Data (CSV)'),
               onTap: () => _exportAndShareCSV(context, provider),
             ),
             _buildIOSListTile(
               icon: CupertinoIcons.cloud_upload_fill,
-              iconColor: Colors.blue,
+              iconColor: AppColors.accent,
               title: provider.t('Export Backup (JSON)'),
               onTap: () => _exportBackup(context, provider),
             ),
@@ -627,7 +628,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             _buildIOSListTile(
               icon: CupertinoIcons.heart_fill,
-              iconColor: Colors.pink,
+              iconColor: AppColors.accent,
               title: provider.t('Check data health'),
               onTap: () => _checkDataHealth(context, provider),
             ),
@@ -638,7 +639,7 @@ class SettingsScreen extends StatelessWidget {
           _section(context, [
             _buildIOSListTile(
               icon: CupertinoIcons.trash_fill,
-              iconColor: CupertinoColors.destructiveRed,
+              iconColor: AppColors.negative,
               title: provider.t('Clear All Data'),
               isDestructive: true,
               onTap: () => _confirmClearData(context, provider),
@@ -681,7 +682,7 @@ class SettingsScreen extends StatelessWidget {
       children: [
         groupTile(
           CupertinoIcons.paintbrush_fill,
-          Colors.blue,
+          AppColors.accent,
           provider.t('Appearance'),
           '${provider.isBurmese ? 'မြန်မာ' : 'English'} · '
           '${provider.currencySymbol}',
@@ -690,7 +691,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 12),
         groupTile(
           CupertinoIcons.creditcard_fill,
-          Colors.purple,
+          AppColors.accent,
           provider.t('Money Setup'),
           '${provider.t('Wallets')} ${provider.activeWallets.length} · '
           '${provider.t('Templates')} ${provider.templates.length}',
@@ -699,7 +700,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 12),
         groupTile(
           CupertinoIcons.lock_shield_fill,
-          Colors.orange,
+          AppColors.accent,
           provider.t('Reminders & Security'),
           '${provider.t('App Lock')}: '
           '${provider.t(provider.appLockEnabled ? 'On' : 'Off')}',
@@ -708,7 +709,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 12),
         groupTile(
           CupertinoIcons.archivebox_fill,
-          Colors.teal,
+          AppColors.accent,
           provider.t('Data'),
           'CSV · JSON',
           SettingsGroup.data,
@@ -742,15 +743,7 @@ class SettingsScreen extends StatelessWidget {
   Widget _groupPage(BuildContext context, String title, List<Widget> children) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
-              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.pageOf(isDark)),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
@@ -785,9 +778,7 @@ class SettingsScreen extends StatelessWidget {
 
   /// A rounded group of tiles with dividers between them.
   Widget _section(BuildContext context, List<Widget> tiles) {
-    final bgColor = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF1C1C1E)
-        : Colors.white;
+    final bgColor = AppColors.of(context).card;
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
@@ -858,7 +849,7 @@ class SettingsScreen extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.w500,
             fontSize: 16,
-            color: isDestructive ? CupertinoColors.destructiveRed : null,
+            color: isDestructive ? AppColors.negative : null,
           ),
         ),
         subtitle: subtitle == null

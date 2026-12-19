@@ -9,6 +9,7 @@ import '../models/goal_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/goals/savings_plan_card.dart';
 import '../widgets/help_button.dart';
+import '../theme/app_colors.dart';
 
 /// Savings goals with progress, "add money" / "withdraw" and a monthly target.
 class GoalsScreen extends StatelessWidget {
@@ -88,7 +89,7 @@ class GoalsScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: provider.t('Add Goal'),
-            icon: const Icon(CupertinoIcons.add, color: Colors.blue),
+            icon: const Icon(CupertinoIcons.add, color: AppColors.accent),
             onPressed: () => _openForm(context, provider),
           ),
         ],
@@ -162,7 +163,7 @@ class GoalsScreen extends StatelessWidget {
                         background: Container(
                           margin: const EdgeInsets.only(bottom: 12),
                           decoration: BoxDecoration(
-                            color: CupertinoColors.destructiveRed,
+                            color: AppColors.negative,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           alignment: Alignment.centerRight,
@@ -177,9 +178,7 @@ class GoalsScreen extends StatelessWidget {
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF1C1C1E)
-                                : Colors.white,
+                            color: AppColors.cardOf(isDark),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
@@ -199,7 +198,7 @@ class GoalsScreen extends StatelessWidget {
                                   if (done)
                                     const Icon(
                                       CupertinoIcons.checkmark_seal_fill,
-                                      color: Color(0xFF34C759),
+                                      color: AppColors.positive,
                                     ),
                                   IconButton(
                                     tooltip: provider.t('Edit Goal'),
@@ -222,8 +221,8 @@ class GoalsScreen extends StatelessWidget {
                                 minHeight: 8,
                                 borderRadius: BorderRadius.circular(4),
                                 color: done
-                                    ? const Color(0xFF34C759)
-                                    : const Color(0xFF007AFF),
+                                    ? AppColors.positive
+                                    : AppColors.accent,
                               ),
                               const SizedBox(height: 8),
                               Text(
@@ -427,7 +426,10 @@ class _GoalFormState extends State<_GoalForm> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           FilledButton(onPressed: _save, child: Text(p.t('Save'))),
         ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers/expense_provider.dart';
+import '../../theme/app_colors.dart';
 
 /// Income vs expense for the last months (bar chart).
 class TrendChart extends StatelessWidget {
@@ -19,8 +20,8 @@ class TrendChart extends StatelessWidget {
     required this.expenseLabel,
   });
 
-  static const Color _incomeColor = Color(0xFF34C759);
-  static const Color _expenseColor = Color(0xFFFF3B30);
+  static const Color _incomeColor = AppColors.positive;
+  static const Color _expenseColor = AppColors.negative;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +35,7 @@ class TrendChart extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        color: AppColors.cardOf(isDark),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

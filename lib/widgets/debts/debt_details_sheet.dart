@@ -9,6 +9,7 @@ import '../../models/debt_item.dart';
 import '../../providers/expense_provider.dart';
 import '../common/add_debt_bottom_sheet.dart';
 import 'payment_sheet.dart';
+import '../../theme/app_colors.dart';
 
 /// "Overdue 3 days", "Due today", "Due in 2 days", "Due MMM dd".
 String dueLabel(ExpenseProvider p, DateTime due) {
@@ -29,10 +30,10 @@ String dueLabel(ExpenseProvider p, DateTime due) {
 Color dueColor(DateTime due) {
   switch (DebtMath.dueStatus(due, DateTime.now())) {
     case DueStatus.overdue:
-      return const Color(0xFFFF3B30);
+      return AppColors.negative;
     case DueStatus.today:
     case DueStatus.soon:
-      return const Color(0xFFFF9500);
+      return AppColors.accent;
     default:
       return Colors.grey;
   }
@@ -72,9 +73,7 @@ class _DebtDetails extends StatelessWidget {
     final left = p.remainingOf(debt);
     final progress = DebtMath.progress(debt.amount, paid);
     final payments = p.debtPayments(debt.id);
-    final color = debt.isOwedToMe
-        ? CupertinoColors.activeGreen
-        : CupertinoColors.destructiveRed;
+    final color = debt.isOwedToMe ? AppColors.positive : AppColors.negative;
     final due = debt.dueDate;
 
     return SingleChildScrollView(

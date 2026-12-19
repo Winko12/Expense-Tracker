@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../logic/money.dart';
 import '../../providers/expense_provider.dart';
 import '../home/dashboard_cards.dart';
+import '../../theme/app_colors.dart';
 
 /// "Savings plan": links the Budget's savings amount to the goals.
 /// Once per budget cycle the person confirms "I saved this month" and chooses
@@ -47,7 +48,7 @@ class SavingsPlanCard extends StatelessWidget {
         children: [
           const Icon(
             CupertinoIcons.checkmark_circle_fill,
-            color: Color(0xFF34C759),
+            color: AppColors.positive,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -107,7 +108,7 @@ class SavingsPlanCard extends StatelessWidget {
               const Icon(
                 CupertinoIcons.flag_fill,
                 size: 18,
-                color: Colors.blue,
+                color: AppColors.accent,
               ),
               const SizedBox(width: 8),
               Text(
@@ -205,7 +206,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
       note = provider.tf('More than your plan by {amount}', {
         'amount': f.format(-diff),
       });
-      noteColor = Colors.orange;
+      noteColor = AppColors.accent;
     }
 
     return SingleChildScrollView(

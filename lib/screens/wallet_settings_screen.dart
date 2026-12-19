@@ -11,6 +11,7 @@ import '../providers/expense_provider.dart';
 import '../widgets/common/transfer_bottom_sheet.dart';
 import '../widgets/help_button.dart';
 import '../widgets/common/app_toast.dart';
+import '../theme/app_colors.dart';
 
 class WalletSettingsScreen extends StatelessWidget {
   const WalletSettingsScreen({super.key});
@@ -113,15 +114,7 @@ class WalletSettingsScreen extends StatelessWidget {
         provider.activeWallets; // Fetch directly from provider
 
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
-              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.pageOf(isDark)),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,
@@ -136,9 +129,7 @@ class WalletSettingsScreen extends StatelessWidget {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
               child: Container(
-                color: isDark
-                    ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                    : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+                color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
               ),
             ),
           ),
@@ -147,12 +138,12 @@ class WalletSettingsScreen extends StatelessWidget {
               tooltip: provider.t('Transfer Between Wallets'),
               icon: const Icon(
                 CupertinoIcons.arrow_right_arrow_left,
-                color: Colors.blue,
+                color: AppColors.accent,
               ),
               onPressed: () => showTransferBottomSheet(context, provider),
             ),
             IconButton(
-              icon: const Icon(CupertinoIcons.add, color: Colors.blue),
+              icon: const Icon(CupertinoIcons.add, color: AppColors.accent),
               onPressed: () => _showWalletDialog(context, provider),
             ),
           ],
@@ -208,7 +199,7 @@ class WalletSettingsScreen extends StatelessWidget {
               background: Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: CupertinoColors.destructiveRed,
+                  color: AppColors.negative,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.centerRight,
@@ -219,7 +210,7 @@ class WalletSettingsScreen extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                  color: AppColors.cardOf(isDark),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Material(

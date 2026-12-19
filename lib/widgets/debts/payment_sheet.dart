@@ -5,6 +5,7 @@ import '../../logic/money.dart';
 import '../../models/debt_item.dart';
 import '../../providers/expense_provider.dart';
 import '../common/app_toast.dart';
+import '../../theme/app_colors.dart';
 
 /// Record a (partial) repayment of a debt.
 Future<void> showPaymentSheet(
@@ -171,7 +172,10 @@ class _PaymentFormState extends State<_PaymentForm> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           FilledButton(onPressed: _save, child: Text(p.t('Save'))),
         ],

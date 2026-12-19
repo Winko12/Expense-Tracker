@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../providers/expense_provider.dart';
 import 'debt_details_sheet.dart';
+import '../../theme/app_colors.dart';
 
 /// All open debts with one person, with "Settle all" and "Send reminder".
 Future<void> showPersonDebtsSheet(
@@ -57,7 +58,7 @@ class _PersonDebts extends StatelessWidget {
             Text(
               '${p.t('Owes you')}: ${format.format(summary.owedToMe)}',
               style: const TextStyle(
-                color: CupertinoColors.activeGreen,
+                color: AppColors.positive,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -65,7 +66,7 @@ class _PersonDebts extends StatelessWidget {
             Text(
               '${p.t('You owe')}: ${format.format(summary.iOwe)}',
               style: const TextStyle(
-                color: CupertinoColors.destructiveRed,
+                color: AppColors.negative,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -128,9 +129,7 @@ class _PersonDebts extends StatelessWidget {
                   d.isOwedToMe
                       ? CupertinoIcons.arrow_down_left_circle_fill
                       : CupertinoIcons.arrow_up_right_circle_fill,
-                  color: d.isOwedToMe
-                      ? CupertinoColors.activeGreen
-                      : CupertinoColors.destructiveRed,
+                  color: d.isOwedToMe ? AppColors.positive : AppColors.negative,
                 ),
                 title: Text(format.format(p.remainingOf(d))),
                 subtitle: Text(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../providers/expense_provider.dart';
+import '../../theme/app_colors.dart';
 
 // 1. PRIVACY BLUR WIDGET
 class ObscurableAmount extends StatefulWidget {
@@ -50,21 +51,8 @@ class DailyAllowanceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isSafe
-              ? [const Color(0xFF34C759), const Color(0xFF28A745)]
-              : [const Color(0xFFFF3B30), const Color(0xFFD70015)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: isSafe ? AppColors.positive : AppColors.negative,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: (isSafe ? Colors.green : Colors.red).withValues(alpha: 0.4),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Column(
         children: [

@@ -7,6 +7,7 @@ import '../../models/debt_item.dart';
 import '../../providers/expense_provider.dart';
 import '../../services/notification_service.dart';
 import 'ios_form_elements.dart';
+import '../../theme/app_colors.dart';
 
 void showAddDebtBottomSheet(
   BuildContext context,
@@ -54,9 +55,7 @@ void showAddDebtBottomSheet(
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
           ),
           decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF1C1C1E)
-                : const Color(0xFFF2F2F7),
+            color: AppColors.of(context).page,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Material(
@@ -161,9 +160,7 @@ void showAddDebtBottomSheet(
                       ),
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF1C1C1E)
-                            : Colors.white,
+                        color: AppColors.of(context).card,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -205,9 +202,7 @@ void showAddDebtBottomSheet(
                       ),
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFF1C1C1E)
-                            : Colors.white,
+                        color: AppColors.of(context).card,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
@@ -271,9 +266,7 @@ void showAddDebtBottomSheet(
                         ),
                         margin: const EdgeInsets.only(bottom: 20),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF1C1C1E)
-                              : Colors.white,
+                          color: AppColors.of(context).card,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -374,7 +367,7 @@ void showAddDebtBottomSheet(
                       icon: const Icon(CupertinoIcons.trash),
                       label: Text(provider.t('Delete Debt')),
                       style: TextButton.styleFrom(
-                        foregroundColor: CupertinoColors.destructiveRed,
+                        foregroundColor: AppColors.negative,
                       ),
                     ),
                   ],

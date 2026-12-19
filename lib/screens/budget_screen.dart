@@ -12,6 +12,7 @@ import '../widgets/home/dashboard_cards.dart';
 import 'category_budgets_screen.dart';
 import 'goals_screen.dart';
 import 'recurring_screen.dart';
+import '../theme/app_colors.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -95,7 +96,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
               children: [
                 _navRow(
                   CupertinoIcons.flag_fill,
-                  Colors.orange,
+                  AppColors.accent,
                   provider.t('Savings Goals'),
                   _goalsSubtitle(provider),
                   () => _open(const GoalsScreen()),
@@ -103,7 +104,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 const Divider(height: 0, indent: 70),
                 _navRow(
                   CupertinoIcons.repeat,
-                  Colors.purple,
+                  AppColors.accent,
                   provider.t('Recurring'),
                   provider.t('Bills and income that repeat'),
                   () => _open(const RecurringScreen()),
@@ -111,7 +112,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 const Divider(height: 0, indent: 70),
                 _navRow(
                   CupertinoIcons.calendar,
-                  Colors.teal,
+                  AppColors.accent,
                   provider.t('Cycle and savings rule'),
                   '${DateFormat('MMM dd').format(provider.budgetStartDate)} – '
                   '${DateFormat('MMM dd').format(provider.budgetEndDate)}',
@@ -170,7 +171,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Widget _buildHero(ExpenseProvider provider, dynamic format) {
     final scheme = Theme.of(context).colorScheme;
     final isSafe = provider.realRemainingBalance > 0;
-    final bg = isSafe ? scheme.primary : const Color(0xFFC62828);
+    final bg = isSafe ? scheme.primary : AppColors.negative;
     final fg = isSafe ? scheme.onPrimary : Colors.white;
     return Container(
       padding: const EdgeInsets.all(20),
@@ -264,28 +265,32 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     : 'Overspent last month',
               ),
               signed(carried),
-              carried > 0 ? Colors.green : Colors.red,
+              carried > 0 ? AppColors.positive : AppColors.negative,
             ),
             const SizedBox(height: 8),
           ],
-          _line(provider.t('Income this month'), signed(income), Colors.green),
+          _line(
+            provider.t('Income this month'),
+            signed(income),
+            AppColors.positive,
+          ),
           if (other != 0) ...[
             const SizedBox(height: 8),
             _line(
               provider.t('Lent and borrowed'),
               signed(other),
-              other > 0 ? Colors.green : Colors.red,
+              other > 0 ? AppColors.positive : AppColors.negative,
             ),
           ],
           const SizedBox(height: 8),
-          _line(provider.t('Saved for you'), minus(saved), Colors.blue),
+          _line(provider.t('Saved for you'), minus(saved), AppColors.accent),
           const SizedBox(height: 8),
-          _line(provider.t('Spent'), minus(spent), Colors.redAccent),
+          _line(provider.t('Spent'), minus(spent), AppColors.negative),
           const Divider(height: 24),
           _line(
             provider.t('Still free to spend'),
             '= ${format.format(left)}',
-            left >= 0 ? null : Colors.red,
+            left >= 0 ? null : AppColors.negative,
             bold: true,
           ),
           const SizedBox(height: 14),
@@ -297,9 +302,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ? Container(color: Colors.grey.withValues(alpha: 0.25))
                   : Row(
                       children: [
-                        segment(saved, Colors.blue),
-                        segment(spent, Colors.redAccent),
-                        segment(free, Colors.green),
+                        segment(saved, AppColors.accent),
+                        segment(spent, AppColors.negative),
+                        segment(free, AppColors.positive),
                       ],
                     ),
             ),
@@ -335,7 +340,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           padding: EdgeInsets.zero,
           child: _navRow(
             CupertinoIcons.chart_bar_alt_fill,
-            Colors.blue,
+            AppColors.accent,
             provider.t('Category Budgets'),
             provider.t('Limit spending in each category'),
             () => _open(const CategoryBudgetsScreen()),
@@ -377,7 +382,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 '${format.format(spent)} / ${format.format(avail)}',
                 style: TextStyle(
                   fontSize: 13,
-                  color: over ? Colors.red : Colors.grey,
+                  color: over ? AppColors.negative : Colors.grey,
                 ),
               ),
             ],
@@ -387,7 +392,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
             value: value,
             minHeight: 8,
             borderRadius: BorderRadius.circular(4),
-            color: over ? Colors.red : Theme.of(context).colorScheme.primary,
+            color: over
+                ? AppColors.negative
+                : Theme.of(context).colorScheme.primary,
             backgroundColor: Colors.grey.withValues(alpha: 0.2),
           ),
           if (over)
@@ -397,7 +404,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 provider.tf('Over by {amount}', {
                   'amount': format.format(roundMoney(spent - avail)),
                 }),
-                style: const TextStyle(fontSize: 12, color: Colors.red),
+                style: const TextStyle(fontSize: 12, color: AppColors.negative),
               ),
             ),
         ],
@@ -455,7 +462,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: Colors.redAccent,
+                        color: AppColors.negative,
                       ),
                     ),
                   ],

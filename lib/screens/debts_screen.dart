@@ -15,6 +15,7 @@ import '../widgets/debts/payment_sheet.dart';
 import '../widgets/debts/person_debts_sheet.dart';
 import '../widgets/debts/split_bill_sheet.dart';
 import '../widgets/help_button.dart';
+import '../theme/app_colors.dart';
 
 enum _Mode { active, people, settled }
 
@@ -57,7 +58,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   ) {
     final scheme = Theme.of(context).colorScheme;
     final positive = netDebt >= 0;
-    final bg = positive ? scheme.primary : const Color(0xFFC62828);
+    final bg = positive ? scheme.primary : AppColors.negative;
     final fg = positive ? scheme.onPrimary : Colors.white;
     return Container(
       width: double.infinity,
@@ -111,7 +112,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
   /// Tap to jump to the open debts, where the late ones show a red chip.
   Widget _overdueBanner(ExpenseProvider provider, int count) {
-    const color = CupertinoColors.systemOrange;
+    const color = AppColors.negative;
     return GestureDetector(
       onTap: () => setState(() {
         _mode = _Mode.active;
@@ -204,9 +205,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
     bool isDark,
   ) {
     final format = provider.moneyFormat;
-    final color = debt.isOwedToMe
-        ? CupertinoColors.activeGreen
-        : CupertinoColors.destructiveRed;
+    final color = debt.isOwedToMe ? AppColors.positive : AppColors.negative;
     final icon = debt.isOwedToMe
         ? CupertinoIcons.arrow_down_left_circle_fill
         : CupertinoIcons.arrow_up_right_circle_fill;
@@ -241,7 +240,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
       secondaryBackground: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: CupertinoColors.destructiveRed,
+          color: AppColors.negative,
           borderRadius: BorderRadius.circular(16),
         ),
         alignment: Alignment.centerRight,
@@ -280,15 +279,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+            color: AppColors.cardOf(isDark),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
           child: Column(
             children: [
@@ -403,7 +395,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+          color: AppColors.cardOf(isDark),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -453,7 +445,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       Text(
                         format.format(person.owedToMe),
                         style: const TextStyle(
-                          color: CupertinoColors.activeGreen,
+                          color: AppColors.positive,
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
                         ),
@@ -470,7 +462,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       Text(
                         format.format(person.iOwe),
                         style: const TextStyle(
-                          color: CupertinoColors.destructiveRed,
+                          color: AppColors.negative,
                           fontWeight: FontWeight.w700,
                           fontSize: 16,
                         ),
@@ -538,9 +530,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 25.0, sigmaY: 25.0),
               child: Container(
-                color: isDark
-                    ? const Color(0xFF0F172A).withValues(alpha: 0.7)
-                    : const Color(0xFFEBF4FF).withValues(alpha: 0.6),
+                color: AppColors.pageOf(isDark).withValues(alpha: 0.85),
               ),
             ),
           ),
@@ -577,7 +567,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                color: AppColors.cardOf(isDark),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: CupertinoSlidingSegmentedControl<_Mode>(

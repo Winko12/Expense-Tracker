@@ -9,6 +9,7 @@ import 'services/notification_service.dart';
 import 'services/screen_security_service.dart';
 import 'services/security_service.dart';
 import 'widgets/app_lock_gate.dart';
+import 'theme/app_colors.dart';
 import 'widgets/common/app_toast.dart';
 import 'logic/app_fonts.dart';
 import 'widgets/quick_actions_handler.dart';
@@ -64,8 +65,35 @@ class MyApp extends StatelessWidget {
   ThemeData _theme(Brightness brightness, String? english, String burmese) {
     return ThemeData(
       brightness: brightness,
-      colorSchemeSeed: Colors.green,
+      colorScheme: AppColors.scheme(brightness),
+      scaffoldBackgroundColor: AppColors.forDark(
+        brightness == Brightness.dark,
+      ).page,
       useMaterial3: true,
+      cardTheme: CardThemeData(
+        color: AppColors.forDark(brightness == Brightness.dark).card,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: AppColors.forDark(brightness == Brightness.dark).line,
+          ),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: AppColors.forDark(brightness == Brightness.dark).line,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.forDark(brightness == Brightness.dark).card,
+        side: BorderSide(
+          color: AppColors.forDark(brightness == Brightness.dark).line,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.forDark(brightness == Brightness.dark).card,
+        surfaceTintColor: Colors.transparent,
+      ),
       // English letters and digits come from the chosen font. Burmese letters
       // are not in those fonts, so Flutter takes them from the Burmese font.
       fontFamily: english,
@@ -154,7 +182,11 @@ class StartupErrorApp extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.error_outline, size: 56, color: Colors.red),
+                const Icon(
+                  Icons.error_outline,
+                  size: 56,
+                  color: AppColors.negative,
+                ),
                 const SizedBox(height: 16),
                 const Text(
                   'Could not open your data',

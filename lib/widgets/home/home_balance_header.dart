@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/expense_provider.dart';
+import '../../theme/app_colors.dart';
 
 class HomeBalanceHeader extends StatefulWidget {
   // final ExpenseProvider provider;
@@ -74,13 +75,13 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
                       _buildPill(
                         format.format(provider.searchTotalIncome),
                         CupertinoIcons.arrow_down_left,
-                        CupertinoColors.activeGreen,
+                        AppColors.positive,
                       ),
                       const SizedBox(width: 12),
                       _buildPill(
                         format.format(provider.searchTotalExpense),
                         CupertinoIcons.arrow_up_right,
-                        CupertinoColors.destructiveRed,
+                        AppColors.negative,
                       ),
                     ],
                   ),
@@ -127,13 +128,13 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
               _buildPill(
                 format.format(provider.monthlyIncome),
                 CupertinoIcons.arrow_down_left,
-                CupertinoColors.activeGreen,
+                AppColors.positive,
               ),
               const SizedBox(width: 12),
               _buildPill(
                 format.format(provider.monthlyExpense),
                 CupertinoIcons.arrow_up_right,
-                CupertinoColors.destructiveRed,
+                AppColors.negative,
               ),
             ],
           ),

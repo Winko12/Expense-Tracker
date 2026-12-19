@@ -6,6 +6,7 @@ import '../providers/expense_provider.dart';
 import '../widgets/common/transaction_tile.dart';
 import '../widgets/home/home_balance_header.dart';
 import '../widgets/home/home_sliver_app_bar.dart';
+import '../theme/app_colors.dart';
 
 /// The full transaction history: month picker, search, filters, paging.
 /// (It used to be the Home tab; Home is now the dashboard and opens this
@@ -68,15 +69,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF000000)]
-              : [const Color(0xFFEBF4FF), const Color(0xFFFFFFFF)],
-        ),
-      ),
+      decoration: BoxDecoration(color: AppColors.pageOf(isDark)),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,

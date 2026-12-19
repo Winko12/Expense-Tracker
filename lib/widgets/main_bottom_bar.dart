@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 
 /// Bottom bar: Home · Stats · (+) · Debts · Budget.
 ///
@@ -66,7 +67,7 @@ class MainBottomBar extends StatelessWidget {
                   child: Icon(
                     selected ? selectedIcon : icon,
                     size: 24,
-                    color: selected ? scheme.primary : Colors.grey,
+                    color: selected ? AppColors.of(context).link : Colors.grey,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -77,7 +78,7 @@ class MainBottomBar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? scheme.primary : Colors.grey,
+                    color: selected ? AppColors.of(context).link : Colors.grey,
                   ),
                 ),
               ],
@@ -88,8 +89,9 @@ class MainBottomBar extends StatelessWidget {
     }
 
     return Material(
-      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-      elevation: 8,
+      color: AppColors.cardOf(isDark),
+      elevation: 0,
+      shape: Border(top: BorderSide(color: AppColors.of(context).line)),
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -121,13 +123,6 @@ class MainBottomBar extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: scheme.primary,
                           shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: scheme.primary.withValues(alpha: 0.4),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                         child: Icon(
                           CupertinoIcons.add,

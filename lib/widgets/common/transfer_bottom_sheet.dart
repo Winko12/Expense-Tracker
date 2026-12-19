@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../logic/money.dart';
 import '../../providers/expense_provider.dart';
 import 'app_toast.dart';
+import '../../theme/app_colors.dart';
 
 /// Moves money from one wallet to another. A transfer is stored as two linked
 /// transactions and is NOT counted as income or expense.
@@ -148,7 +149,7 @@ class _TransferFormState extends State<_TransferForm> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text(_error!, style: const TextStyle(color: AppColors.negative)),
           ],
           const SizedBox(height: 16),
           FilledButton(onPressed: _save, child: Text(p.t('Save'))),

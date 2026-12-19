@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../logic/report_math.dart';
+import '../../theme/app_colors.dart';
 
 /// Income and expense bars of a report (days for a week / month, months for
 /// a year).
@@ -10,8 +11,8 @@ class ReportBars extends StatelessWidget {
   final PeriodReport report;
   const ReportBars({super.key, required this.report});
 
-  static const Color _income = Color(0xFF34C759);
-  static const Color _expense = Color(0xFFFF3B30);
+  static const Color _income = AppColors.positive;
+  static const Color _expense = AppColors.negative;
 
   @override
   Widget build(BuildContext context) {

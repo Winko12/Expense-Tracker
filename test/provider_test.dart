@@ -9,6 +9,7 @@ import 'package:expense_tracker/logic/tx_filter.dart';
 import 'package:expense_tracker/models/debt_item.dart';
 import 'package:expense_tracker/models/goal_item.dart';
 import 'package:expense_tracker/models/recurring_item.dart';
+import 'package:expense_tracker/models/stats_filter.dart';
 import 'package:expense_tracker/models/template_item.dart';
 import 'package:expense_tracker/models/transaction.dart';
 import 'package:expense_tracker/models/wallet_item.dart';
@@ -754,5 +755,17 @@ void main() {
     expect(p.monthlyExpense, 150);
     expect(await p.adjustWalletBalance(cash, 900), 50);
     expect(p.walletBalanceNow('Cash'), 900);
+  });
+
+  test('stats: previous period spending', () async {
+    final now = DateTime.now();
+    await p.addTransaction(
+      _tx('last', 400, date: DateTime(now.year, now.month - 1, 1)),
+    );
+    await p.addTransaction(_tx('now', 300));
+    expect(p.statsPreviousExpense, 400);
+    expect(p.statsTotalExpense, 300);
+    p.setStatsFilterMode(StatsFilter.allTime);
+    expect(p.statsPreviousExpense, isNull);
   });
 }

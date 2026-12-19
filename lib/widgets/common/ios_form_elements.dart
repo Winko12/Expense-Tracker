@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 
 // 1. Reusable iOS Style Text Field
 class IOSTextField extends StatelessWidget {
@@ -25,9 +26,7 @@ class IOSTextField extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF1C1C1E)
-            : Colors.white,
+        color: AppColors.of(context).card,
         borderRadius: BorderRadius.circular(12),
       ),
       child: TextField(
@@ -70,9 +69,7 @@ class IOSDropdown extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF1C1C1E)
-            : Colors.white,
+        color: AppColors.of(context).card,
         borderRadius: BorderRadius.circular(12),
       ),
       child: DropdownButtonHideUnderline(

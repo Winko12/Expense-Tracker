@@ -13,6 +13,7 @@ import '../widgets/stats/insights_card.dart';
 import 'add_transaction_screen.dart';
 import 'main_screen.dart';
 import 'transactions_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Home = a dashboard that answers "how am I doing?" at a glance:
 /// what I can spend today, this month, wallets, budgets, goals, debts and
@@ -208,7 +209,7 @@ class _SavingsReminder extends StatelessWidget {
       child: DashCard(
         child: Row(
           children: [
-            const Icon(CupertinoIcons.flag_fill, color: Colors.orange),
+            const Icon(CupertinoIcons.flag_fill, color: AppColors.accent),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

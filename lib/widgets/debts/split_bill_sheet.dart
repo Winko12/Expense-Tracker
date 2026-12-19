@@ -7,6 +7,7 @@ import '../../logic/split_math.dart';
 import '../../providers/expense_provider.dart';
 import '../../services/notification_service.dart';
 import '../common/app_toast.dart';
+import '../../theme/app_colors.dart';
 
 /// I paid a bill for several people: my share becomes an expense, every
 /// friend's share becomes a debt they owe me.
@@ -361,7 +362,7 @@ class _SplitFormState extends State<_SplitForm> {
                   format.format(_myShare),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: _myShare < 0 ? Colors.red : null,
+                    color: _myShare < 0 ? AppColors.negative : null,
                   ),
                 ),
               ],
@@ -370,7 +371,10 @@ class _SplitFormState extends State<_SplitForm> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: AppColors.negative),
+              ),
             ),
           const SizedBox(height: 12),
           FilledButton(onPressed: _save, child: Text(p.t('Save'))),

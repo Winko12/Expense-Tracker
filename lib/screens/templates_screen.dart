@@ -7,6 +7,7 @@ import '../models/template_item.dart';
 import '../providers/expense_provider.dart';
 import '../widgets/help_button.dart';
 import '../widgets/common/app_toast.dart';
+import '../theme/app_colors.dart';
 
 /// Saved quick entries. Tap "+" on a row to add it right now.
 class TemplatesScreen extends StatelessWidget {
@@ -156,7 +157,7 @@ class TemplatesScreen extends StatelessWidget {
                   background: Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: CupertinoColors.destructiveRed,
+                      color: AppColors.negative,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.centerRight,
@@ -170,7 +171,7 @@ class TemplatesScreen extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+                      color: AppColors.cardOf(isDark),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Material(
@@ -189,7 +190,9 @@ class TemplatesScreen extends StatelessWidget {
                           tooltip: provider.t('Add Now'),
                           icon: Icon(
                             CupertinoIcons.add_circled_solid,
-                            color: t.isExpense ? Colors.red : Colors.green,
+                            color: t.isExpense
+                                ? AppColors.negative
+                                : AppColors.positive,
                           ),
                           onPressed: () => _useNow(context, provider, t),
                         ),

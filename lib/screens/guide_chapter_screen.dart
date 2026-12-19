@@ -7,6 +7,7 @@ import '../guide/guide_icons.dart';
 import '../guide/guide_model.dart';
 import '../guide/try_navigator.dart';
 import '../providers/expense_provider.dart';
+import '../theme/app_colors.dart';
 
 /// One chapter of the user guide, page by page.
 class GuideChapterScreen extends StatefulWidget {
@@ -185,7 +186,6 @@ class _PageContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
@@ -271,9 +271,7 @@ class _PageContent extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF3A3000)
-                    : const Color(0xFFFFF7D6),
+                color: AppColors.of(context).tonal,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -282,7 +280,7 @@ class _PageContent extends StatelessWidget {
                   const Icon(
                     CupertinoIcons.lightbulb_fill,
                     size: 20,
-                    color: Color(0xFFFF9500),
+                    color: AppColors.accent,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

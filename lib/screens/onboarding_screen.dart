@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
 import 'guide_screen.dart';
+import '../theme/app_colors.dart';
 
 /// First-run tour (3 pages + choosing Simple or Full). Skipped for people who already have data.
 class OnboardingScreen extends StatefulWidget {
@@ -80,7 +81,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, size: 96, color: const Color(0xFF34C759)),
+                        Icon(icon, size: 96, color: AppColors.positive),
                         const SizedBox(height: 32),
                         Text(
                           provider.t(title),
@@ -112,7 +113,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     width: i == _page ? 22 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: i == _page ? const Color(0xFF34C759) : Colors.grey,
+                      color: i == _page ? AppColors.positive : Colors.grey,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -175,13 +176,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? const Color(0xFF34C759) : Colors.grey,
+              color: selected ? AppColors.positive : Colors.grey,
               width: selected ? 2.5 : 1,
             ),
           ),
           child: Row(
             children: [
-              Icon(icon, size: 34, color: const Color(0xFF34C759)),
+              Icon(icon, size: 34, color: AppColors.positive),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -205,7 +206,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               if (selected)
                 const Icon(
                   CupertinoIcons.checkmark_circle_fill,
-                  color: Color(0xFF34C759),
+                  color: AppColors.positive,
                 ),
             ],
           ),

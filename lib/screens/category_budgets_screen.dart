@@ -8,6 +8,7 @@ import '../logic/money_format.dart';
 import '../providers/expense_provider.dart';
 import '../services/notification_service.dart';
 import '../widgets/help_button.dart';
+import '../theme/app_colors.dart';
 
 /// Envelope budgets: a limit per expense category for the current budget
 /// cycle. With "Carry over unused" the money left in an envelope moves into
@@ -95,7 +96,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+              color: AppColors.cardOf(isDark),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -113,7 +114,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
                 _summaryRow(
                   provider.t('Unallocated'),
                   format.format(provider.unallocated),
-                  color: over ? const Color(0xFFFF3B30) : null,
+                  color: over ? AppColors.negative : null,
                   bold: true,
                 ),
                 if (over)
@@ -122,7 +123,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
                     child: Text(
                       provider.t('You have allocated more than you can spend.'),
                       style: const TextStyle(
-                        color: Color(0xFFFF3B30),
+                        color: AppColors.negative,
                         fontSize: 12,
                       ),
                     ),
@@ -171,16 +172,13 @@ class CategoryBudgetsScreen extends StatelessWidget {
         ? 0.0
         : provider.categoryAvailable(category);
     final ratio = (limit == null || available <= 0) ? 0.0 : spent / available;
-    final color = ratio >= 1
-        ? const Color(0xFFFF3B30)
-        : ratio >= 0.8
-        ? const Color(0xFFFF9500)
-        : const Color(0xFF34C759);
+    // Red only when the limit is passed; otherwise the one blue.
+    final color = ratio >= 1 ? AppColors.negative : AppColors.accent;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        color: AppColors.cardOf(isDark),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

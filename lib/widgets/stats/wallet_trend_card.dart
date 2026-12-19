@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../providers/expense_provider.dart';
+import '../../theme/app_colors.dart';
 
 /// Line chart of one wallet's end-of-month balance (last 6 months).
 class WalletTrendCard extends StatefulWidget {
@@ -36,7 +37,7 @@ class _WalletTrendCardState extends State<WalletTrendCard> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        color: AppColors.cardOf(isDark),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -114,12 +115,12 @@ class _WalletTrendCardState extends State<WalletTrendCard> {
                         FlSpot(i.toDouble(), history[i].value),
                     ],
                     isCurved: true,
-                    color: const Color(0xFF007AFF),
+                    color: AppColors.accent,
                     barWidth: 3,
                     dotData: const FlDotData(show: true),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.12),
+                      color: AppColors.accent.withValues(alpha: 0.12),
                     ),
                   ),
                 ],
