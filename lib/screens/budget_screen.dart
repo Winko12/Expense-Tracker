@@ -169,60 +169,49 @@ class _BudgetScreenState extends State<BudgetScreen> {
   // Hero: what can be spent per day
   // ---------------------------------------------------------------
   Widget _buildHero(ExpenseProvider provider, dynamic format) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = AppColors.of(context);
     final isSafe = provider.realRemainingBalance > 0;
-    final bg = isSafe ? scheme.primary : AppColors.negative;
-    final fg = isSafe ? scheme.onPrimary : Colors.white;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            provider.t(isSafe ? 'You can safely spend' : 'Overspent!'),
-            style: TextStyle(color: fg.withValues(alpha: 0.9), fontSize: 14),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(
-                  format.format(provider.safeDailyLimit),
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 36,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                provider.t('per day'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          provider.t(isSafe ? 'You can safely spend' : 'Overspent!'),
+          style: TextStyle(color: p.muted, fontSize: 14),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(
+                format.format(provider.safeDailyLimit),
                 style: TextStyle(
-                  color: fg.withValues(alpha: 0.9),
-                  fontSize: 15,
+                  color: isSafe ? p.text : AppColors.negative,
+                  fontSize: 44,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.5,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isSafe
-                ? provider.tf('{amount} left for {days} days', {
-                    'amount': format.format(provider.realRemainingBalance),
-                    'days': '${provider.effectiveRemainingDays}',
-                  })
-                : provider.t('You have spent more than you had this month'),
-            style: TextStyle(color: fg.withValues(alpha: 0.9), fontSize: 13),
-          ),
-        ],
-      ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              provider.t('per day'),
+              style: TextStyle(color: p.muted, fontSize: 15),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          isSafe
+              ? provider.tf('{amount} left for {days} days', {
+                  'amount': format.format(provider.realRemainingBalance),
+                  'days': '${provider.effectiveRemainingDays}',
+                })
+              : provider.t('You have spent more than you had this month'),
+          style: TextStyle(color: p.faint, fontSize: 13),
+        ),
+      ],
     );
   }
 

@@ -161,6 +161,7 @@ void showAddDebtBottomSheet(
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
                         color: AppColors.of(context).card,
+                        border: Border.all(color: AppColors.of(context).line),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -203,6 +204,7 @@ void showAddDebtBottomSheet(
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
                         color: AppColors.of(context).card,
+                        border: Border.all(color: AppColors.of(context).line),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -267,6 +269,7 @@ void showAddDebtBottomSheet(
                         margin: const EdgeInsets.only(bottom: 20),
                         decoration: BoxDecoration(
                           color: AppColors.of(context).card,
+                          border: Border.all(color: AppColors.of(context).line),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(

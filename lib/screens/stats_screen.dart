@@ -54,7 +54,7 @@ class _StatsScreenState extends State<StatsScreen> {
   // ---------------------------------------------------------------
   Widget _periodChips(BuildContext context, ExpenseProvider provider) {
     final mode = provider.statsFilterMode;
-    final scheme = Theme.of(context).colorScheme;
+    final p = AppColors.of(context);
 
     Widget chip(String label, bool selected, VoidCallback onTap) {
       return Padding(
@@ -63,9 +63,10 @@ class _StatsScreenState extends State<StatsScreen> {
           label: Text(label),
           selected: selected,
           showCheckmark: false,
-          selectedColor: scheme.primary,
+          selectedColor: p.text,
+          side: BorderSide(color: selected ? p.text : p.line),
           labelStyle: TextStyle(
-            color: selected ? scheme.onPrimary : null,
+            color: selected ? p.page : null,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
           ),
           onSelected: (_) => onTap(),
@@ -165,6 +166,7 @@ class _StatsScreenState extends State<StatsScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _cardColor(context),
+        border: Border.all(color: AppColors.of(context).line),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -234,6 +236,7 @@ class _StatsScreenState extends State<StatsScreen> {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: _cardColor(context),
+            border: Border.all(color: AppColors.of(context).line),
             borderRadius: BorderRadius.circular(10),
           ),
           child: CupertinoSlidingSegmentedControl<bool>(
@@ -270,6 +273,7 @@ class _StatsScreenState extends State<StatsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
               color: _cardColor(context),
+              border: Border.all(color: AppColors.of(context).line),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -370,6 +374,7 @@ class _StatsScreenState extends State<StatsScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _cardColor(context),
+        border: Border.all(color: AppColors.of(context).line),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

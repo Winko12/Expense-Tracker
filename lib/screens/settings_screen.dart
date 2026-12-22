@@ -18,13 +18,13 @@ import '../logic/csv_import.dart';
 import '../providers/expense_provider.dart';
 import '../services/backup_codec.dart';
 import '../services/backup_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/common/app_toast.dart';
 import 'category_settings_screen.dart';
 import 'font_settings_screen.dart';
 import 'guide_screen.dart';
 import 'templates_screen.dart';
 import 'wallet_settings_screen.dart';
-import '../widgets/common/app_toast.dart';
-import '../theme/app_colors.dart';
 
 /// The four groups on the Settings tab.
 enum SettingsGroup { appearance, money, security, data }
@@ -800,19 +800,17 @@ class SettingsScreen extends StatelessWidget {
     required Color iconColor,
     required String title,
     required bool value,
+    bool isDestructive = false,
     required ValueChanged<bool> onChanged,
   }) {
     return Material(
       type: MaterialType.transparency,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: iconColor,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: Colors.white, size: 18),
+        leading: Icon(
+          icon,
+          color: isDestructive ? AppColors.negative : Colors.grey,
+          size: 22,
         ),
         title: Text(
           title,
@@ -836,18 +834,16 @@ class SettingsScreen extends StatelessWidget {
       type: MaterialType.transparency,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: iconColor,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: Colors.white, size: 18),
+        leading: Icon(
+          icon,
+          color: isDestructive ? AppColors.negative : Colors.grey,
+          size: 22,
         ),
         title: Text(
           title,
           style: TextStyle(
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.values[5],
+
             fontSize: 16,
             color: isDestructive ? AppColors.negative : null,
           ),

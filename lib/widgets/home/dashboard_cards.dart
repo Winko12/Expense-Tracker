@@ -41,7 +41,10 @@ class DashCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = Material(
       color: AppColors.cardOf(isDark),
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.forDark(isDark).line),
+      ),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: double.infinity,
@@ -149,100 +152,74 @@ class SafeToSpendCard extends StatelessWidget {
         : (provider.realCurrentMonthExpense > 0 ? 1.0 : 0.0);
     final overspent = remaining <= 0;
 
-    // One coloured card per screen: Ink blue, or red when overspent.
-    final heroColor = overspent
-        ? AppColors.negative
-        : Theme.of(context).colorScheme.primary;
+    final p = AppColors.of(context);
 
     final String title = overspent
         ? provider.t('Overspent!')
         : provider.t('You can spend today');
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: heroColor,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+    // No card: the number sits on the page. The progress line is the only
+    // place the accent colour shows (red when overspent).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: TextStyle(color: p.muted, fontSize: 14)),
+        const SizedBox(height: 4),
+        Text(
+          f.format(overspent ? 0 : daily),
+          style: TextStyle(
+            color: overspent ? AppColors.negative : p.text,
+            fontSize: 44,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.5,
+          ),
+        ),
+        Text(
+          provider.t('per day'),
+          style: TextStyle(color: p.muted, fontSize: 14),
+        ),
+        const SizedBox(height: 16),
+        UsageBar(
+          ratio: used,
+          color: overspent ? AppColors.negative : p.link,
+          trackColor: p.line,
+          height: 3,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          provider.tf('{percent}% of this month\'s money used', {
+            'percent': '${(used * 100).clamp(0, 999).round()}',
+          }),
+          style: TextStyle(color: p.faint, fontSize: 12),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            _stat(p, provider.t('Remaining'), f.format(remaining)),
+            _stat(p, provider.t('Days Left'), '$days'),
+            _stat(
+              p,
+              provider.t('Today Spent'),
+              f.format(provider.todayExpense),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            f.format(overspent ? 0 : daily),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 40,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Text(
-            provider.t('per day'),
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 18),
-          UsageBar(
-            ratio: used,
-            color: Colors.white,
-            trackColor: Colors.white.withValues(alpha: 0.28),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            provider.tf('{percent}% of this month\'s money used', {
-              'percent': '${(used * 100).clamp(0, 999).round()}',
-            }),
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _stat(provider.t('Remaining'), f.format(remaining)),
-              _stat(provider.t('Days Left'), '$days'),
-              _stat(provider.t('Today Spent'), f.format(provider.todayExpense)),
-            ],
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _stat(String label, String value) {
+  Widget _stat(AppPalette p, String label, String value) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.75),
-              fontSize: 12,
-            ),
-          ),
+          Text(label, style: TextStyle(color: p.faint, fontSize: 12)),
           const SizedBox(height: 2),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -277,7 +254,6 @@ class QuickActionsRow extends StatelessWidget {
           context,
           CupertinoIcons.arrow_up_right,
           provider.t('Expense'),
-          _red,
           () => _open(
             context,
             const AddTransactionScreen(initialIsExpense: true),
@@ -287,7 +263,6 @@ class QuickActionsRow extends StatelessWidget {
           context,
           CupertinoIcons.arrow_down_left,
           provider.t('Income'),
-          _green,
           () => _open(
             context,
             const AddTransactionScreen(initialIsExpense: false),
@@ -297,7 +272,6 @@ class QuickActionsRow extends StatelessWidget {
           context,
           CupertinoIcons.arrow_right_arrow_left,
           provider.t('Transfer'),
-          _blue,
           () => showTransferBottomSheet(context, provider),
         ),
         if (showTemplates)
@@ -305,7 +279,6 @@ class QuickActionsRow extends StatelessWidget {
             context,
             CupertinoIcons.square_on_square,
             provider.t('Templates'),
-            _accent,
             () => Navigator.push(
               context,
               CupertinoPageRoute<void>(builder: (_) => const TemplatesScreen()),
@@ -319,9 +292,9 @@ class QuickActionsRow extends StatelessWidget {
     BuildContext context,
     IconData icon,
     String label,
-    Color color,
     VoidCallback onTap,
   ) {
+    final p = AppColors.of(context);
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -329,20 +302,21 @@ class QuickActionsRow extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              width: 56,
-              height: 56,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
+                color: p.card,
+                border: Border.all(color: p.line),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(icon, color: color, size: 26),
+              child: Icon(icon, color: p.text, size: 22),
             ),
             const SizedBox(height: 6),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 12, color: p.muted),
             ),
           ],
         ),
@@ -361,59 +335,63 @@ class MonthSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = provider.moneyFormat;
+    final p = AppColors.of(context);
+    Widget divider() => Container(
+      width: 1,
+      height: 36,
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      color: p.line,
+    );
     return DashCard(
       onTap: () => MainScreen.tab.value = 3,
       child: Row(
         children: [
           _tile(
-            CupertinoIcons.arrow_down_left,
+            p,
             provider.t('Income'),
             f.format(provider.realCurrentMonthIncome),
-            _green,
+            AppColors.positive,
           ),
+          divider(),
           _tile(
-            CupertinoIcons.arrow_up_right,
+            p,
             provider.t('Expense'),
             f.format(provider.realCurrentMonthExpense),
-            _red,
+            AppColors.negative,
           ),
+          divider(),
           _tile(
-            CupertinoIcons.lock_fill,
+            p,
             provider.t('Locked Savings'),
             f.format(provider.lockedSavings),
-            _blue,
+            p.text,
           ),
         ],
       ),
     );
   }
 
-  Widget _tile(IconData icon, String label, String value, Color color) {
+  Widget _tile(AppPalette p, String label, String value, Color color) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 16),
-          ),
-          const SizedBox(height: 8),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: p.faint),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -459,6 +437,7 @@ class WalletsStrip extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.cardOf(isDark),
+                  border: Border.all(color: AppColors.forDark(isDark).line),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(

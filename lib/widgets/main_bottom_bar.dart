@@ -118,16 +118,16 @@ class MainBottomBar extends StatelessWidget {
                     child: GestureDetector(
                       onTap: onAdd,
                       child: Container(
-                        width: 54,
-                        height: 54,
+                        width: 48,
+                        height: 48,
                         decoration: BoxDecoration(
                           color: scheme.primary,
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Icon(
                           CupertinoIcons.add,
                           color: scheme.onPrimary,
-                          size: 28,
+                          size: 24,
                         ),
                       ),
                     ),

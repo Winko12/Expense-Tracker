@@ -88,6 +88,7 @@ class CategoryStatTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: AppColors.cardOf(isDark),
+          border: Border.all(color: AppColors.forDark(isDark).line),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(

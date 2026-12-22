@@ -365,7 +365,7 @@ class PdfService {
               fontSize: 16,
               fontWeight: isBold
                   ? pw.FontWeight.values[7]
-                  : pw.FontWeight.values[4],
+                  : pw.FontWeight.normal,
             ),
           ),
           pw.Text(
@@ -374,7 +374,7 @@ class PdfService {
               fontSize: 16,
               fontWeight: isBold
                   ? pw.FontWeight.values[7]
-                  : pw.FontWeight.values[4],
+                  : pw.FontWeight.normal,
             ),
           ),
         ],

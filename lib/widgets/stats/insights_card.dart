@@ -94,6 +94,7 @@ class InsightsCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.cardOf(isDark),
+        border: Border.all(color: AppColors.forDark(isDark).line),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

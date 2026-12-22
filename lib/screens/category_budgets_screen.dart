@@ -97,6 +97,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: AppColors.cardOf(isDark),
+              border: Border.all(color: AppColors.forDark(isDark).line),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -179,6 +180,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: AppColors.cardOf(isDark),
+        border: Border.all(color: AppColors.forDark(isDark).line),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(

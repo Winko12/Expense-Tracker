@@ -401,6 +401,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       width: double.infinity,
       decoration: BoxDecoration(
         color: _cardColor(context),
+        border: Border.all(color: AppColors.of(context).line),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -421,14 +422,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = AppColors.of(context);
     return ChoiceChip(
       label: Text(label),
       selected: selected,
       showCheckmark: false,
-      selectedColor: scheme.primary,
+      selectedColor: p.text,
+      side: BorderSide(color: selected ? p.text : p.line),
       labelStyle: TextStyle(
-        color: selected ? scheme.onPrimary : null,
+        color: selected ? p.page : null,
         fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
       ),
       onSelected: (_) => onTap(),
@@ -535,6 +537,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
           color: _cardColor(context),
+          border: Border.all(color: AppColors.of(context).line),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -606,6 +609,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               width: MediaQuery.of(context).size.width - 32,
               decoration: BoxDecoration(
                 color: AppColors.of(context).card,
+                border: Border.all(color: AppColors.of(context).line),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: ListView.builder(
@@ -753,6 +757,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: _cardColor(context),
+                        border: Border.all(color: AppColors.of(context).line),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: CupertinoSlidingSegmentedControl<bool>(
@@ -841,6 +846,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         margin: const EdgeInsets.only(top: 8),
                         decoration: BoxDecoration(
                           color: _cardColor(context),
+                          border: Border.all(color: AppColors.of(context).line),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: TextButton(

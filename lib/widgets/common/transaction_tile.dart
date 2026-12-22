@@ -139,10 +139,12 @@ class TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final format = provider.moneyFormat;
-    final color = tx.isTransfer
-        ? const Color(0xFF8E8E93)
+    final p = AppColors.of(context);
+    // Expenses stay neutral; only money coming in gets the (muted) green.
+    final amountColor = tx.isTransfer
+        ? p.muted
         : tx.isExpense
-        ? AppColors.negative
+        ? p.text
         : AppColors.positive;
 
     return Dismissible(
@@ -204,31 +206,26 @@ class TransactionTile extends StatelessWidget {
                   ),
                 ),
           child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.of(context).card,
-              borderRadius: BorderRadius.circular(16),
+              border: Border(bottom: BorderSide(color: p.line)),
             ),
             child: Row(
               children: [
                 // CLICKING THE ICON OPENS VIEW DETAILS
                 GestureDetector(
                   onTap: () => _showViewDetails(context),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
                     child: Icon(
                       _getCategoryIcon(tx.category),
-                      color: color,
-                      size: 24,
+                      color: p.muted,
+                      size: 22,
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +253,7 @@ class TransactionTile extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
-                    color: color,
+                    color: amountColor,
                   ),
                 ),
               ],

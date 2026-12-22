@@ -79,8 +79,8 @@ class AppColors {
     text: Color(0xFFF5F5F6),
     muted: Color(0x99F5F5F6),
     faint: Color(0x66F5F5F6),
-    primary: Color(0xFF3A5FD9),
-    onPrimary: Color(0xFFFFFFFF),
+    primary: Color(0xFF93A9F8),
+    onPrimary: Color(0xFF0A0A0B),
     link: Color(0xFF93A9F8),
     tonal: Color(0xFF1B2036),
   );

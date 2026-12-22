@@ -56,57 +56,41 @@ class _DebtsScreenState extends State<DebtsScreen> {
     double iOwe,
     double netDebt,
   ) {
-    final scheme = Theme.of(context).colorScheme;
-    final positive = netDebt >= 0;
-    final bg = positive ? scheme.primary : AppColors.negative;
-    final fg = positive ? scheme.onPrimary : Colors.white;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            provider.t('Net Debt'),
-            style: TextStyle(color: fg.withValues(alpha: 0.9), fontSize: 14),
+    final p = AppColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          provider.t('Net Debt'),
+          style: TextStyle(color: p.muted, fontSize: 14),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          format.format(netDebt),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: netDebt >= 0 ? p.text : AppColors.negative,
+            fontSize: 44,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.5,
           ),
-          const SizedBox(height: 4),
-          Text(
-            format.format(netDebt),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: fg,
-              fontSize: 34,
-              fontWeight: FontWeight.w600,
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 16,
+          children: [
+            Text(
+              '${provider.t('Owed to Me')} ${format.format(owedToMe)}',
+              style: TextStyle(color: p.faint, fontSize: 13),
             ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 16,
-            children: [
-              Text(
-                '${provider.t('Owed to Me')} ${format.format(owedToMe)}',
-                style: TextStyle(
-                  color: fg.withValues(alpha: 0.9),
-                  fontSize: 13,
-                ),
-              ),
-              Text(
-                '${provider.t('I Owe')} ${format.format(iOwe)}',
-                style: TextStyle(
-                  color: fg.withValues(alpha: 0.9),
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+            Text(
+              '${provider.t('I Owe')} ${format.format(iOwe)}',
+              style: TextStyle(color: p.faint, fontSize: 13),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -280,6 +264,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.cardOf(isDark),
+            border: Border.all(color: AppColors.forDark(isDark).line),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -396,6 +381,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.cardOf(isDark),
+          border: Border.all(color: AppColors.forDark(isDark).line),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -568,6 +554,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: AppColors.cardOf(isDark),
+                border: Border.all(color: AppColors.forDark(isDark).line),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: CupertinoSlidingSegmentedControl<_Mode>(
