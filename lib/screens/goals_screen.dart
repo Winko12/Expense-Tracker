@@ -84,7 +84,7 @@ class GoalsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           provider.t('Savings Goals'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         actions: [
           IconButton(
@@ -383,7 +383,7 @@ class _GoalFormState extends State<_GoalForm> {
         children: [
           Text(
             p.t(widget.goal == null ? 'Add Goal' : 'Edit Goal'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
           TextField(

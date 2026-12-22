@@ -80,7 +80,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           provider.t('Category Budgets'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         actions: const [HelpButton(chapter: 'envelopes')],
       ),
@@ -151,7 +151,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
           value,
           style: TextStyle(
             color: color,
-            fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+            fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
       ],
@@ -179,7 +179,7 @@ class CategoryBudgetsScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: AppColors.cardOf(isDark),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         children: [

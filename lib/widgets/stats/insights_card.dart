@@ -112,7 +112,7 @@ class InsightsCard extends StatelessWidget {
                   format.format(provider.netWorth),
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],

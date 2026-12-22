@@ -106,7 +106,7 @@ class _MainScreenState extends State<MainScreen> {
                     : null,
                 title: Text(
                   appBarTitle,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 backgroundColor: Colors.transparent,
                 elevation: 0,

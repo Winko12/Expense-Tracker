@@ -41,7 +41,7 @@ class DashCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final card = Material(
       color: AppColors.cardOf(isDark),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: double.infinity,
@@ -79,7 +79,7 @@ class SectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
             ),
           ),
           if (actionLabel != null)
@@ -163,7 +163,7 @@ class SafeToSpendCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: heroColor,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,7 +182,7 @@ class SafeToSpendCard extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 40,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
           Text(
@@ -241,7 +241,7 @@ class SafeToSpendCard extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 15,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -333,7 +333,7 @@ class QuickActionsRow extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(icon, color: color, size: 26),
             ),
@@ -413,7 +413,7 @@ class MonthSummaryCard extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -459,7 +459,7 @@ class WalletsStrip extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: AppColors.cardOf(isDark),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -488,7 +488,7 @@ class WalletsStrip extends StatelessWidget {
                       f.format(balance),
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: balance < 0 ? _red : null,
                       ),
                     ),
@@ -751,7 +751,7 @@ class DebtsSnapshotCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: color,
             ),
           ),
@@ -813,7 +813,7 @@ class TryNextCard extends StatelessWidget {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, color: color),
               ),
@@ -826,7 +826,7 @@ class TryNextCard extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),

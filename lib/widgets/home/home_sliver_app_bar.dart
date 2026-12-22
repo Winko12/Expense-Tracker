@@ -117,7 +117,7 @@ class HomeSliverAppBar extends StatelessWidget {
                         Text(
                           dateText,
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             fontSize: 18,
                             color: Theme.of(context).colorScheme.onSurface,
                           ),

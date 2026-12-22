@@ -161,7 +161,7 @@ class _SplitFormState extends State<_SplitForm> {
         children: [
           Text(
             p.t('Split Bill'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
@@ -353,7 +353,7 @@ class _SplitFormState extends State<_SplitForm> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               children: [
@@ -361,7 +361,7 @@ class _SplitFormState extends State<_SplitForm> {
                 Text(
                   format.format(_myShare),
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: _myShare < 0 ? AppColors.negative : null,
                   ),
                 ),

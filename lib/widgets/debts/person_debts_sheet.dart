@@ -51,7 +51,7 @@ class _PersonDebts extends StatelessWidget {
         children: [
           Text(
             summary.name,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           if (summary.owedToMe > 0)

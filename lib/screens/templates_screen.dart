@@ -129,7 +129,7 @@ class TemplatesScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           provider.t('Templates'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         actions: const [HelpButton(chapter: 'add')],
       ),
@@ -158,7 +158,7 @@ class TemplatesScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
                       color: AppColors.negative,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(right: 20),
@@ -172,7 +172,7 @@ class TemplatesScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
                       color: AppColors.cardOf(isDark),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Material(
                       type: MaterialType.transparency,

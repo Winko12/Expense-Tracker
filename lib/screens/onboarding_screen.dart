@@ -88,7 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 26,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -174,7 +174,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected ? AppColors.positive : Colors.grey,
               width: selected ? 2.5 : 1,
@@ -192,7 +192,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       provider.t(title),
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -222,7 +222,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Text(
             provider.t('How do you want to use it?'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Text(

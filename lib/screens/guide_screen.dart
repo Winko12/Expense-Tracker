@@ -56,7 +56,7 @@ class _GuideScreenState extends State<GuideScreen> {
       appBar: AppBar(
         title: Text(
           p.t('User Guide'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         actions: [
           PopupMenuButton<String>(
@@ -125,7 +125,7 @@ class _GuideScreenState extends State<GuideScreen> {
               prefixIcon: const Icon(CupertinoIcons.search),
               hintText: p.t('Search the guide'),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               isDense: true,
             ),

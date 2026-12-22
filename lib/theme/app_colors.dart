@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Every colour of the app lives in this file.
 ///
-/// Four roles only:
+/// Colour rule: about 90% neutral surfaces, 9% hairlines and tonal shifts,
+/// 1% one accent. Four roles only:
 ///  - primary: Ink blue. Buttons, selected chips, the one coloured card
 ///    (the "hero") on a screen.
 ///  - positive: money coming in.
@@ -15,7 +16,12 @@ class AppPalette {
   final Color card;
   final Color line;
   final Color text;
+
+  /// Secondary text: 60% of [text].
   final Color muted;
+
+  /// Hints and placeholders: 40% of [text].
+  final Color faint;
 
   /// Fill for buttons and the hero card (text on it uses [onPrimary]).
   final Color primary;
@@ -33,6 +39,7 @@ class AppPalette {
     required this.line,
     required this.text,
     required this.muted,
+    required this.faint,
     required this.primary,
     required this.onPrimary,
     required this.link,
@@ -48,32 +55,34 @@ class AppColors {
 
   // These three read well on both the light and the dark surfaces
   // (about 4:1 on each), so they are plain constants: no context needed.
-  static const positive = Color(0xFF1A8F4C);
-  static const negative = Color(0xFFDC3F45);
+  static const positive = Color(0xFF2F9462);
+  static const negative = Color(0xFFCF5A58);
   static const accent = Color(0xFF4178E6);
 
   static const light = AppPalette(
-    page: Color(0xFFF6F7F9),
+    page: Color(0xFFFAFAFA),
     card: Color(0xFFFFFFFF),
-    line: Color(0xFFE5E7EB),
-    text: Color(0xFF111827),
-    muted: Color(0xFF6B7280),
+    line: Color(0x14000000), // 1px hairline: black at 8%
+    text: Color(0xFF111113),
+    muted: Color(0x99111113),
+    faint: Color(0x66111113),
     primary: ink,
     onPrimary: Color(0xFFFFFFFF),
     link: ink,
-    tonal: Color(0xFFE7EBF8),
+    tonal: Color(0xFFE9ECF5),
   );
 
   static const dark = AppPalette(
-    page: Color(0xFF0E1116),
-    card: Color(0xFF171B22),
-    line: Color(0xFF232833),
-    text: Color(0xFFF3F4F6),
-    muted: Color(0xFF9CA3AF),
+    page: Color(0xFF0A0A0B),
+    card: Color(0xFF121214),
+    line: Color(0x14FFFFFF), // 1px hairline: white at 8%
+    text: Color(0xFFF5F5F6),
+    muted: Color(0x99F5F5F6),
+    faint: Color(0x66F5F5F6),
     primary: Color(0xFF3A5FD9),
     onPrimary: Color(0xFFFFFFFF),
     link: Color(0xFF93A9F8),
-    tonal: Color(0xFF232C4A),
+    tonal: Color(0xFF1B2036),
   );
 
   static AppPalette forDark(bool isDark) => isDark ? dark : light;

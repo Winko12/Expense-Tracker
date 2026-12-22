@@ -72,7 +72,7 @@ class _CategoryTransactionsScreenState
         appBar: AppBar(
           title: Text(
             provider.t(widget.categoryName),
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           backgroundColor: Colors.transparent,
           elevation: 0,

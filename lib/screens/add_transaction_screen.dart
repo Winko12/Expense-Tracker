@@ -300,7 +300,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
             color: cardColor,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           child: TextField(
             controller: _noteController,
@@ -322,7 +322,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: cardColor,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           child: path == null
               ? Row(
@@ -429,7 +429,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       selectedColor: scheme.primary,
       labelStyle: TextStyle(
         color: selected ? scheme.onPrimary : null,
-        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
       ),
       onSelected: (_) => onTap(),
     );
@@ -443,7 +443,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         autofocus: widget.existingTransaction == null,
         textAlign: TextAlign.center,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        style: const TextStyle(fontSize: 44, fontWeight: FontWeight.bold),
+        style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w600),
         decoration: InputDecoration(
           border: InputBorder.none,
           hintText: '0',
@@ -496,7 +496,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: over ? FontWeight.bold : FontWeight.normal,
+                fontWeight: over ? FontWeight.w600 : FontWeight.normal,
                 color: over ? AppColors.negative : Colors.grey,
               ),
             ),
@@ -601,12 +601,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           alignment: Alignment.topLeft,
           child: Material(
             elevation: 4,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
               width: MediaQuery.of(context).size.width - 32,
               decoration: BoxDecoration(
                 color: AppColors.of(context).card,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: ListView.builder(
                 padding: EdgeInsets.zero,
@@ -711,7 +711,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             editing
                 ? provider.t('Edit Transaction')
                 : provider.t('Add Transaction'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
           ),
           leading: TextButton(
             onPressed: () => Navigator.pop(context),
@@ -753,7 +753,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: _cardColor(context),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: CupertinoSlidingSegmentedControl<bool>(
                         groupValue: _isExpense,
@@ -852,7 +852,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               style: const TextStyle(
                                 color: AppColors.negative,
                                 fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -873,14 +873,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     onPressed: _saveTransaction,
                     style: FilledButton.styleFrom(
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(27),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
                     child: Text(
                       provider.t('Save'),
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),

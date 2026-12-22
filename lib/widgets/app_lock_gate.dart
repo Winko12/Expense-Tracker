@@ -132,7 +132,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                         provider.t('Locked'),
                         style: const TextStyle(
                           fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 24),

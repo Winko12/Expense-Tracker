@@ -177,7 +177,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,7 +197,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   style: TextStyle(
                     color: fg,
                     fontSize: 36,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -461,7 +461,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       '− ${format.format(e.key.amount)}',
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: AppColors.negative,
                       ),
                     ),
@@ -482,7 +482,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             label,
             style: TextStyle(
               fontSize: 15,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
         ),
@@ -490,7 +490,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           value,
           style: TextStyle(
             fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: color,
           ),
         ),
@@ -537,7 +537,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         children: [
           Text(
             provider.t('Savings Goal'),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
@@ -605,7 +605,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       provider.t('Start Date'),
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -633,7 +633,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 },
                 child: Text(
                   DateFormat('MMM dd, yyyy').format(provider.budgetStartDate),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -649,7 +649,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       provider.t('Cycle Length'),
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -672,7 +672,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   placeholder: '30',
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                   onChanged: (val) {
                     final days = int.tryParse(val);

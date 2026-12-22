@@ -62,7 +62,7 @@ class FontSettingsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           provider.t('Fonts'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
       ),
       body: ListView(

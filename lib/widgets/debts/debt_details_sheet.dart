@@ -99,7 +99,7 @@ class _DebtDetails extends StatelessWidget {
                       debt.personName,
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
@@ -145,7 +145,7 @@ class _DebtDetails extends StatelessWidget {
             '${p.t('Remaining')}: ${format.format(left)}',
             style: TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: left > 0 ? color : Colors.grey,
             ),
           ),

@@ -48,7 +48,7 @@ class TransactionTile extends StatelessWidget {
       builder: (context) => CupertinoActionSheet(
         title: Text(
           provider.displayTitle(tx),
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
         ),
         message: Column(
           children: [
@@ -219,7 +219,7 @@ class TransactionTile extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
                       _getCategoryIcon(tx.category),

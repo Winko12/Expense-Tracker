@@ -115,7 +115,7 @@ class _PaymentFormState extends State<_PaymentForm> {
         children: [
           Text(
             p.t('Record Payment'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(

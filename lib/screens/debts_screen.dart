@@ -65,7 +65,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,7 +82,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             style: TextStyle(
               color: fg,
               fontSize: 34,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 6),
@@ -446,7 +446,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         format.format(person.owedToMe),
                         style: const TextStyle(
                           color: AppColors.positive,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 16,
                         ),
                       ),
@@ -463,7 +463,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         format.format(person.iOwe),
                         style: const TextStyle(
                           color: AppColors.negative,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           fontSize: 16,
                         ),
                       ),
@@ -536,7 +536,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
           ),
           title: Text(
             provider.t('Debts'),
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           actions: [
             const HelpButton(chapter: 'debts'),
@@ -568,7 +568,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: AppColors.cardOf(isDark),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: CupertinoSlidingSegmentedControl<_Mode>(
                 groupValue: _mode,

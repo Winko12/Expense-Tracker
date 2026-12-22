@@ -2,16 +2,16 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'logic/app_fonts.dart';
 import 'providers/expense_provider.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/notification_service.dart';
 import 'services/screen_security_service.dart';
 import 'services/security_service.dart';
-import 'widgets/app_lock_gate.dart';
 import 'theme/app_colors.dart';
+import 'widgets/app_lock_gate.dart';
 import 'widgets/common/app_toast.dart';
-import 'logic/app_fonts.dart';
 import 'widgets/quick_actions_handler.dart';
 
 void main() async {
@@ -62,37 +62,76 @@ class MyApp extends StatelessWidget {
     },
   );
 
+  /// Digits in prices and totals line up in columns (tabular figures).
+  static const TextStyle _tab = TextStyle(
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  static const TextTheme _tabularText = TextTheme(
+    displayLarge: _tab,
+    displayMedium: _tab,
+    displaySmall: _tab,
+    headlineLarge: _tab,
+    headlineMedium: _tab,
+    headlineSmall: _tab,
+    titleLarge: _tab,
+    titleMedium: _tab,
+    titleSmall: _tab,
+    bodyLarge: _tab,
+    bodyMedium: _tab,
+    bodySmall: _tab,
+    labelLarge: _tab,
+    labelMedium: _tab,
+    labelSmall: _tab,
+  );
+
   ThemeData _theme(Brightness brightness, String? english, String burmese) {
+    final palette = AppColors.forDark(brightness == Brightness.dark);
+    // Corner radii: 10 for buttons, inputs and chips; 16 for cards and sheets.
+    final small = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
     return ThemeData(
       brightness: brightness,
       colorScheme: AppColors.scheme(brightness),
-      scaffoldBackgroundColor: AppColors.forDark(
-        brightness == Brightness.dark,
-      ).page,
+      scaffoldBackgroundColor: palette.page,
       useMaterial3: true,
+      textTheme: _tabularText,
       cardTheme: CardThemeData(
-        color: AppColors.forDark(brightness == Brightness.dark).card,
+        color: palette.card,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: AppColors.forDark(brightness == Brightness.dark).line,
-          ),
+          side: BorderSide(color: palette.line),
         ),
       ),
-      dividerTheme: DividerThemeData(
-        color: AppColors.forDark(brightness == Brightness.dark).line,
-      ),
+      dividerTheme: DividerThemeData(color: palette.line, thickness: 1),
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.forDark(brightness == Brightness.dark).card,
-        side: BorderSide(
-          color: AppColors.forDark(brightness == Brightness.dark).line,
+        backgroundColor: palette.card,
+        shape: small,
+        side: BorderSide(color: palette.line),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: small),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(shape: small, elevation: 0),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: small,
+          side: BorderSide(color: palette.line),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: small),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: AppColors.forDark(brightness == Brightness.dark).card,
+        backgroundColor: palette.card,
         surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
       ),
       // English letters and digits come from the chosen font. Burmese letters
       // are not in those fonts, so Flutter takes them from the Burmese font.
@@ -190,7 +229,7 @@ class StartupErrorApp extends StatelessWidget {
                 const SizedBox(height: 16),
                 const Text(
                   'Could not open your data',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
                 Text(

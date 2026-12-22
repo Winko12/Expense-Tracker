@@ -72,7 +72,7 @@ class _GuideChapterScreenState extends State<GuideChapterScreen> {
       appBar: AppBar(
         title: Text(
           chapter.title.of(b),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         actions: [
           Padding(
@@ -210,7 +210,7 @@ class _PageContent extends StatelessWidget {
           const SizedBox(height: 20),
           Text(
             page.title.of(burmese),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 12),
           Text(
@@ -222,7 +222,7 @@ class _PageContent extends StatelessWidget {
             Text(
               provider.t('How to'),
               style: const TextStyle(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 fontSize: 15,
                 color: Colors.grey,
               ),
@@ -246,7 +246,7 @@ class _PageContent extends StatelessWidget {
                         '${i + 1}',
                         style: TextStyle(
                           color: scheme.onPrimary,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w600,
                           fontSize: 13,
                         ),
                       ),
@@ -272,7 +272,7 @@ class _PageContent extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppColors.of(context).tonal,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,

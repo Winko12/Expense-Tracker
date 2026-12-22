@@ -66,7 +66,7 @@ class _StatsScreenState extends State<StatsScreen> {
           selectedColor: scheme.primary,
           labelStyle: TextStyle(
             color: selected ? scheme.onPrimary : null,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
           ),
           onSelected: (_) => onTap(),
         ),
@@ -153,7 +153,7 @@ class _StatsScreenState extends State<StatsScreen> {
             style: TextStyle(
               color: color,
               fontSize: 17,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -234,7 +234,7 @@ class _StatsScreenState extends State<StatsScreen> {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: _cardColor(context),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           child: CupertinoSlidingSegmentedControl<bool>(
             groupValue: _showExpense,
@@ -318,7 +318,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   format.format(entry.value),
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -356,7 +356,7 @@ class _StatsScreenState extends State<StatsScreen> {
               value,
               style: TextStyle(
                 color: color,
-                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.normal,
                 fontSize: bold ? 17 : 14,
               ),
             ),
@@ -420,7 +420,7 @@ class _StatsScreenState extends State<StatsScreen> {
               title: Text(
                 provider.t('Statistics'),
                 style: const TextStyle(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   fontSize: 16,
                 ),
               ),

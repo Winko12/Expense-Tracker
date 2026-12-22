@@ -41,7 +41,7 @@ class RecurringScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           provider.t('Recurring Transactions'),
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         actions: [
           const HelpButton(chapter: 'recurring'),
@@ -96,7 +96,7 @@ class RecurringScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
                       color: AppColors.negative,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(right: 20),
@@ -110,7 +110,7 @@ class RecurringScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
                       color: AppColors.cardOf(isDark),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Material(
                       type: MaterialType.transparency,
@@ -309,7 +309,7 @@ class _RecurringFormState extends State<_RecurringForm> {
         children: [
           Text(
             p.t(widget.item == null ? 'Add Recurring' : 'Edit Recurring'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
           CupertinoSlidingSegmentedControl<bool>(

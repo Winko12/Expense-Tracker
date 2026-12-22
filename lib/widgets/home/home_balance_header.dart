@@ -62,7 +62,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
                 format.format(headerAmount),
                 style: TextStyle(
                   fontSize: 42,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
@@ -117,7 +117,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
             format.format(provider.filteredSpendableBalance),
             style: TextStyle(
               fontSize: 42,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -175,7 +175,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
                 format.format(bal),
                 style: TextStyle(
                   fontSize: 42,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
@@ -231,7 +231,7 @@ class _HomeBalanceHeaderState extends State<HomeBalanceHeader> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [

@@ -97,7 +97,7 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
         appBar: AppBar(
           title: Text(
             provider.t('Manage Categories'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
           ),
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -193,7 +193,7 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
                   color: AppColors.negative,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.centerRight,
                 padding: const EdgeInsets.only(right: 20),
@@ -204,7 +204,7 @@ class _CategorySettingsScreenState extends State<CategorySettingsScreen> {
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
                   color: AppColors.of(context).card,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Material(
                   type: MaterialType.transparency,

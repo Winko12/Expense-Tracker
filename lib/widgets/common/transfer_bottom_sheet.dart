@@ -102,7 +102,7 @@ class _TransferFormState extends State<_TransferForm> {
         children: [
           Text(
             p.t('Transfer Between Wallets'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(

@@ -115,7 +115,7 @@ class SavingsPlanCard extends StatelessWidget {
                 provider.t('Savings plan'),
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -217,7 +217,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
         children: [
           Text(
             provider.t('Put the savings for this month into your goals'),
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           Text(
@@ -277,7 +277,7 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
           const Divider(height: 24),
           Text(
             provider.tf('Total: {amount}', {'amount': f.format(total)}),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           if (note != null)
             Padding(

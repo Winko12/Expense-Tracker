@@ -52,7 +52,7 @@ class DailyAllowanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
         color: isSafe ? AppColors.positive : AppColors.negative,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
@@ -78,7 +78,7 @@ class DailyAllowanceCard extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 42,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w600,
               letterSpacing: 1.2,
             ),
           ),
@@ -146,7 +146,7 @@ class MathRow extends StatelessWidget {
           amountText: value,
           style: const TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w600,
             color: Colors.grey,
           ),
         ),

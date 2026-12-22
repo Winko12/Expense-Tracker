@@ -144,7 +144,7 @@ class _FilterFormState extends State<_FilterForm> {
                   p.t('Filter'),
                   style: const TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
