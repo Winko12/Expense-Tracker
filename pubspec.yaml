@@ -95,6 +95,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - lib/assets/icons/app_icon_dark.png
+    - lib/assets/icons/app_icon_white.png
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
@@ -172,16 +176,31 @@ flutter:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "lib/assets/icons/app_icon.png"
+  # Normal icon: dark wallet on white.
+  image_path: "lib/assets/icons/app_icon_light.png"
   min_sdk_android: 21 # android min sdk min:16, default 21
+
+  # Android 8+ adaptive icon, and Android 13+ themed icon (the system colours
+  # the monochrome layer to match the wallpaper and the light / dark theme).
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "lib/assets/icons/launcher_foreground.png"
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: "lib/assets/icons/launcher_foreground.png"
+
+  # iOS 18+: the icon changes with Light / Dark / Tinted home screens.
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
+  image_path_ios_dark_transparent: "lib/assets/icons/ios_icon_dark.png"
+  image_path_ios_tinted_grayscale: "lib/assets/icons/ios_icon_tinted.png"
+  desaturate_tinted_to_grayscale_ios: true
 
 flutter_native_splash:
   # Light Mode Configuration
-  color: "#ffffff"
+  color: "#FAFAFA"
   image: "lib/assets/icons/app_icon_dark.png" # Dark icon for white background
 
   # Dark Mode Configuration
-  color_dark: "#1e1e1e"
+  color_dark: "#0A0A0B"
   image_dark: "lib/assets/icons/app_icon_white.png" # White icon for dark background
 
   android: true
@@ -189,10 +208,10 @@ flutter_native_splash:
 
   # Android 12+ (Splash Screen API) Configuration
   android_12:
-    color: "#ffffff"
+    color: "#FAFAFA"
     image: "lib/assets/icons/app_icon_dark.png"
-    icon_background_color: "#ffffff"
+    icon_background_color: "#FAFAFA"
     
-    color_dark: "#1e1e1e"
+    color_dark: "#0A0A0B"
     image_dark: "lib/assets/icons/app_icon_white.png"
-    icon_background_color_dark: "#1e1e1e"
+    icon_background_color_dark: "#0A0A0B"

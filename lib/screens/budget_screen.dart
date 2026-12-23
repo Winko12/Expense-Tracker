@@ -498,14 +498,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       type: MaterialType.transparency,
       child: ListTile(
         onTap: onTap,
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: color, size: 22),
-        ),
+        leading: Icon(icon, color: Colors.grey, size: 22),
         title: Text(
           title,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),

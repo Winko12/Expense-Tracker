@@ -24,7 +24,7 @@ class PdfService {
                 'Monthly Budget Report',
                 style: pw.TextStyle(
                   fontSize: 28,
-                  fontWeight: pw.FontWeight.values[7],
+                  fontWeight: pw.FontWeight.bold,
                   color: PdfColors.blue800,
                 ),
               ),
@@ -59,7 +59,7 @@ class PdfService {
                       format.format(provider.safeDailyLimit),
                       style: pw.TextStyle(
                         fontSize: 36,
-                        fontWeight: pw.FontWeight.values[7],
+                        fontWeight: pw.FontWeight.bold,
                       ),
                     ),
                   ],
@@ -70,7 +70,7 @@ class PdfService {
                 'Financial Breakdown',
                 style: pw.TextStyle(
                   fontSize: 20,
-                  fontWeight: pw.FontWeight.values[7],
+                  fontWeight: pw.FontWeight.bold,
                 ),
               ),
               pw.Divider(),
@@ -155,7 +155,7 @@ class PdfService {
             title,
             style: pw.TextStyle(
               fontSize: 26,
-              fontWeight: pw.FontWeight.values[7],
+              fontWeight: pw.FontWeight.bold,
               color: PdfColors.blue800,
             ),
           ),
@@ -183,10 +183,7 @@ class PdfService {
             r.period == ReportPeriod.year
                 ? 'Spending per month'
                 : 'Spending per day',
-            style: pw.TextStyle(
-              fontSize: 16,
-              fontWeight: pw.FontWeight.values[7],
-            ),
+            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 8),
           pw.SizedBox(
@@ -225,10 +222,7 @@ class PdfService {
             pw.SizedBox(height: 18),
             pw.Text(
               'Spending by category',
-              style: pw.TextStyle(
-                fontSize: 16,
-                fontWeight: pw.FontWeight.values[7],
-              ),
+              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
             ),
             pw.Divider(),
             for (final c in r.categories.take(8))
@@ -282,10 +276,7 @@ class PdfService {
             pw.SizedBox(height: 18),
             pw.Text(
               'Biggest expenses',
-              style: pw.TextStyle(
-                fontSize: 16,
-                fontWeight: pw.FontWeight.values[7],
-              ),
+              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
             ),
             pw.Divider(),
             for (final e in r.topExpenses)
@@ -310,10 +301,7 @@ class PdfService {
             pw.SizedBox(height: 18),
             pw.Text(
               'Wallets',
-              style: pw.TextStyle(
-                fontSize: 16,
-                fontWeight: pw.FontWeight.values[7],
-              ),
+              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
             ),
             pw.Divider(),
             for (final w in r.wallets)
@@ -363,18 +351,14 @@ class PdfService {
             title,
             style: pw.TextStyle(
               fontSize: 16,
-              fontWeight: isBold
-                  ? pw.FontWeight.values[7]
-                  : pw.FontWeight.normal,
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
             ),
           ),
           pw.Text(
             value,
             style: pw.TextStyle(
               fontSize: 16,
-              fontWeight: isBold
-                  ? pw.FontWeight.values[7]
-                  : pw.FontWeight.normal,
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
             ),
           ),
         ],

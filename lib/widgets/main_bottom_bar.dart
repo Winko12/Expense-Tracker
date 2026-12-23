@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import 'common/pressable.dart';
 
 /// Bottom bar: Home · Stats · (+) · Debts · Budget.
 ///
@@ -115,7 +116,7 @@ class MainBottomBar extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     label: addLabel,
-                    child: GestureDetector(
+                    child: Pressable(
                       onTap: onAdd,
                       child: Container(
                         width: 48,

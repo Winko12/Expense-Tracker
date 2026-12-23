@@ -1,20 +1,19 @@
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'logic/app_fonts.dart';
 import 'providers/expense_provider.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/notification_service.dart';
 import 'services/screen_security_service.dart';
 import 'services/security_service.dart';
-import 'widgets/app_lock_gate.dart';
 import 'theme/app_colors.dart';
+import 'widgets/app_lock_gate.dart';
 import 'widgets/common/app_toast.dart';
-import 'logic/app_fonts.dart';
 import 'widgets/quick_actions_handler.dart';
+import 'widgets/startup_splash.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -187,7 +186,7 @@ class MyApp extends StatelessWidget {
         );
       },
 
-      home: const AppLockGate(child: _Root()),
+      home: const StartupSplash(child: AppLockGate(child: _Root())),
     );
   }
 }

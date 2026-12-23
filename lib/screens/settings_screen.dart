@@ -842,7 +842,7 @@ class SettingsScreen extends StatelessWidget {
         title: Text(
           title,
           style: TextStyle(
-            fontWeight: FontWeight.values[5],
+            fontWeight: FontWeight.w600,
 
             fontSize: 16,
             color: isDestructive ? AppColors.negative : null,
