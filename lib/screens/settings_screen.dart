@@ -18,6 +18,7 @@ import '../logic/csv_import.dart';
 import '../providers/expense_provider.dart';
 import '../services/backup_codec.dart';
 import '../services/backup_service.dart';
+import '../services/backup_share.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common/app_toast.dart';
 import 'category_settings_screen.dart';
@@ -351,21 +352,17 @@ class SettingsScreen extends StatelessWidget {
     ExpenseProvider provider,
   ) async {
     try {
-      final file = await BackupService.createBackupFile();
-      if (!context.mounted) return;
-      final box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path)],
-          text: provider.t('Here is my backup'),
-          sharePositionOrigin: box != null
-              ? box.localToGlobal(Offset.zero) & box.size
-              : null,
-        ),
-      );
+      await shareBackup(context, provider);
     } catch (_) {
       if (context.mounted) _snack(context, provider.t('Invalid file'));
     }
+  }
+
+  String _backupSubtitle(ExpenseProvider provider) {
+    final last = provider.lastBackupAt;
+    if (last == null) return provider.t('No backup yet');
+    return '${provider.t('Last backup')}: '
+        '${DateFormat('MMM dd, yyyy').format(last)}';
   }
 
   Future<void> _restoreBackup(
@@ -612,6 +609,7 @@ class SettingsScreen extends StatelessWidget {
               icon: CupertinoIcons.cloud_upload_fill,
               iconColor: AppColors.accent,
               title: provider.t('Export Backup (JSON)'),
+              subtitle: _backupSubtitle(provider),
               onTap: () => _exportBackup(context, provider),
             ),
             _buildIOSListTile(

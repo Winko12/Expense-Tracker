@@ -1,4 +1,4 @@
-package com.example.expense_tracker
+package com.winko.expensetracker
 
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity

@@ -768,4 +768,20 @@ void main() {
     p.setStatsFilterMode(StatsFilter.allTime);
     expect(p.statsPreviousExpense, isNull);
   });
+
+  test('backup reminder: due after 10 entries, then monthly', () async {
+    expect(p.backupDue, isFalse); // nothing worth saving yet
+    for (var i = 0; i < 10; i++) {
+      await p.addTransaction(_tx('t$i', 10));
+    }
+    expect(p.backupDue, isTrue); // never backed up
+    p.snoozeBackupReminder();
+    expect(p.backupDue, isFalse); // "Later"
+    p.markBackupDone();
+    expect(p.lastBackupAt, isNotNull);
+    expect(p.backupDue, isFalse);
+    final old = DateTime.now().subtract(const Duration(days: 31));
+    await store.settings.put('lastBackupAt', old.toIso8601String());
+    expect(p.backupDue, isTrue); // over 30 days
+  });
 }

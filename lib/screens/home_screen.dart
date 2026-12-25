@@ -5,15 +5,17 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../services/backup_share.dart';
+import '../theme/app_colors.dart';
+import '../widgets/common/app_toast.dart';
 import '../widgets/common/transaction_tile.dart';
-import '../widgets/help_button.dart';
 import '../widgets/goals/savings_plan_card.dart';
+import '../widgets/help_button.dart';
 import '../widgets/home/dashboard_cards.dart';
 import '../widgets/stats/insights_card.dart';
 import 'add_transaction_screen.dart';
 import 'main_screen.dart';
 import 'transactions_screen.dart';
-import '../theme/app_colors.dart';
 
 /// Home = a dashboard that answers "how am I doing?" at a glance:
 /// what I can spend today, this month, wallets, budgets, goals, debts and
@@ -109,6 +111,7 @@ class HomeScreen extends StatelessWidget {
                     // A short reminder only while this month's savings are not
                     // confirmed. The full card lives on the Budget tab.
                     _SavingsReminder(provider: provider),
+                    _BackupReminder(provider: provider),
 
                     // Where the money is: only useful with more than one wallet.
                     if (provider.activeWallets.length > 1)
@@ -227,6 +230,91 @@ class _SavingsReminder extends StatelessWidget {
               style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
               onPressed: () => showSavingsConfirmSheet(context, provider),
               child: Text(provider.t('Confirm')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown on Home about once a month: back up now, or "Later" (asks again in
+/// a week). Disappears for 30 days after a backup.
+class _BackupReminder extends StatelessWidget {
+  final ExpenseProvider provider;
+  const _BackupReminder({required this.provider});
+
+  Future<void> _backUp(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await shareBackup(context, provider);
+    } catch (_) {
+      AppToast.show(messenger, provider.t('Invalid file'), isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!provider.backupDue) return const SizedBox.shrink();
+    final p = AppColors.of(context);
+    final last = provider.lastBackupAt;
+    final when = last == null
+        ? provider.t('No backup yet')
+        : provider.tf('Last backup {days} days ago', {
+            'days': '${DateTime.now().difference(last).inDays}',
+          });
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DashCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(CupertinoIcons.arrow_down_doc, color: Colors.grey),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        provider.t('Back up your data'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        when,
+                        style: TextStyle(fontSize: 12, color: p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              provider.t(
+                'Without a backup, your data cannot be recovered if you delete the app or change phones.',
+              ),
+              style: TextStyle(fontSize: 12, color: p.faint),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: provider.snoozeBackupReminder,
+                  child: Text(provider.t('Later')),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                  onPressed: () => _backUp(context),
+                  child: Text(provider.t('Back up now')),
+                ),
+              ],
             ),
           ],
         ),

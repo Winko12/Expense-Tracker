@@ -255,6 +255,14 @@ class AppStrings {
         'အသုံးစရိတ်က ယခင်ကာလထက် {pct}% လျော့နေသည်',
     'Spending is {pct}% more than the previous period':
         'အသုံးစရိတ်က ယခင်ကာလထက် {pct}% များနေသည်',
+    'Back up your data': 'သင့်ဒေတာကို backup လုပ်ပါ',
+    'Back up now': 'အခု backup လုပ်မယ်',
+    'Later': 'နောက်မှ',
+    'No backup yet': 'Backup မလုပ်ရသေးပါ',
+    'Last backup': 'နောက်ဆုံး backup',
+    'Last backup {days} days ago': 'နောက်ဆုံး backup လုပ်တာ {days} ရက်ရှိပါပြီ',
+    'Without a backup, your data cannot be recovered if you delete the app or change phones.':
+        'Backup မရှိရင် app ကိုဖျက်မိတာ၊ ဖုန်းလဲတာတွေမှာ ဒေတာကို ပြန်မရနိုင်ပါ။',
     'Opening balance': 'စတင်လက်ကျန်ငွေ',
     'Balance adjustment': 'လက်ကျန်ညှိခြင်း',
     'Balance now': 'လက်ရှိ လက်ကျန်ငွေ',

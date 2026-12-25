@@ -8,9 +8,9 @@ import '../../screens/goals_screen.dart';
 import '../../screens/main_screen.dart';
 import '../../screens/recurring_screen.dart';
 import '../../screens/templates_screen.dart';
-import '../common/transfer_bottom_sheet.dart';
 import '../../theme/app_colors.dart';
 import '../common/pressable.dart';
+import '../common/transfer_bottom_sheet.dart';
 
 const Color _green = AppColors.positive;
 const Color _accent = AppColors.accent;
@@ -746,26 +746,22 @@ class TryNextCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     IconData icon;
-    Color color;
     String title;
     String body;
     Widget screen;
 
     if (provider.categoryBudgets.isEmpty) {
       icon = CupertinoIcons.chart_bar_alt_fill;
-      color = _blue;
       title = provider.t('Category Budgets');
       body = provider.t('Set a limit for each category to see warnings');
       screen = const CategoryBudgetsScreen();
     } else if (provider.goals.isEmpty) {
       icon = CupertinoIcons.flag_fill;
-      color = _accent;
       title = provider.t('Goals');
       body = provider.t('Save for something you want. Add a goal');
       screen = const GoalsScreen();
     } else if (provider.recurringItems.isEmpty) {
       icon = CupertinoIcons.repeat;
-      color = AppColors.accent;
       title = provider.t('Recurring');
       body = provider.t('Bills and income that repeat');
       screen = const RecurringScreen();

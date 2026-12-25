@@ -4,18 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../data/app_database.dart';
 import '../l10n/app_strings.dart';
+import '../logic/app_fonts.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/budget_math.dart';
 import '../logic/debt_math.dart';
-import '../logic/app_fonts.dart';
-import '../logic/goal_math.dart';
-import '../logic/savings_plan.dart';
 import '../logic/envelope_math.dart';
+import '../logic/goal_math.dart';
 import '../logic/insights.dart';
 import '../logic/money.dart';
 import '../logic/money_format.dart';
 import '../logic/recurring_math.dart';
 import '../logic/report_math.dart';
+import '../logic/savings_plan.dart';
 import '../logic/split_math.dart';
 import '../logic/stable_id.dart';
 import '../logic/title_index.dart';
@@ -141,6 +141,41 @@ class ExpenseProvider extends ChangeNotifier {
   /// Simple mode shows only the basics on Home. People who already had data
   /// when this setting was added keep the full app; new people start simple.
   bool get simpleMode => _simpleMode;
+
+  // ----- backup reminder -----
+  // Backups are the only way to get the data back after the app is deleted
+  // or the phone is changed (the database is encrypted and not in the
+  // phone's own backup), so Home reminds the person once a month.
+
+  /// When a backup file was last created and shared (null = never).
+  DateTime? get lastBackupAt {
+    final raw = _settings.get('lastBackupAt');
+    return raw is String ? DateTime.tryParse(raw) : null;
+  }
+
+  /// True when Home should ask for a backup: there is something worth
+  /// saving (10 or more entries) and the last backup is over 30 days old
+  /// or missing, and the person has not tapped "Later" in the last 7 days.
+  bool get backupDue {
+    if (_transactions.length < 10) return false;
+    final snoozeRaw = _settings.get('backupSnoozedUntil');
+    final snooze = snoozeRaw is String ? DateTime.tryParse(snoozeRaw) : null;
+    if (snooze != null && snooze.isAfter(DateTime.now())) return false;
+    final last = lastBackupAt;
+    return last == null || DateTime.now().difference(last).inDays >= 30;
+  }
+
+  void markBackupDone() {
+    _settings.put('lastBackupAt', DateTime.now().toIso8601String());
+    _settings.delete('backupSnoozedUntil');
+    notifyListeners();
+  }
+
+  void snoozeBackupReminder() {
+    final until = DateTime.now().add(const Duration(days: 7));
+    _settings.put('backupSnoozedUntil', until.toIso8601String());
+    notifyListeners();
+  }
 
   // ----- fonts and text size (Settings > Fonts) -----
   String get englishFontId => _englishFontId;
