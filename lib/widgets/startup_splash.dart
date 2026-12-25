@@ -1,17 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// The app's own opening animation, shown on top of [child] for about a
-/// second. It continues straight from the native splash screen: the same
-/// wallet icon at the same size in the same place. The icon then glides up a
-/// little, the app name appears under it, and everything fades into the app.
-///
-/// The app is already being built underneath, so nothing is delayed.
-/// Skipped when the phone's "reduce motion" setting is on.
-class StartupSplash extends StatefulWidget {
-  final Widget child;
-  const StartupSplash({super.key, required this.child});
+/// What the person sees while the database opens (see `AppBootstrap` in
+/// main.dart): the same wallet icon the native splash screen shows, at the
+/// same size and place, so there is no jump when Flutter takes over. The icon
+/// then glides up a little and the app name appears under it. If the app
+/// needs longer, this simply holds; main.dart fades it into the app.
+class BootSplashApp extends StatelessWidget {
+  const BootSplashApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: AppColors.light.page,
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.dark.page,
+      ),
+      home: const SplashView(),
+    );
+  }
+}
+
+class SplashView extends StatefulWidget {
+  const SplashView({super.key});
 
   /// Dark icon for the light theme, white icon for the dark theme (the same
   /// pair the native splash screen uses).
@@ -23,48 +43,54 @@ class StartupSplash extends StatefulWidget {
   static const double iconCanvas = 288;
 
   @override
-  State<StartupSplash> createState() => _StartupSplashState();
+  State<SplashView> createState() => _SplashViewState();
 }
 
-class _StartupSplashState extends State<StartupSplash>
+class _SplashViewState extends State<SplashView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(milliseconds: 700),
   );
-  bool _done = false;
   bool _loaded = false;
+
+  /// Becomes true when the start takes longer than expected; a thin moving
+  /// line then shows that the app is still working.
+  bool _slow = false;
+  Timer? _slowTimer;
 
   @override
   void initState() {
     super.initState();
+    _slowTimer = Timer(const Duration(milliseconds: 1100), () {
+      if (mounted) setState(() => _slow = true);
+    });
     final reduce = WidgetsBinding
         .instance
         .platformDispatcher
         .accessibilityFeatures
         .disableAnimations;
     if (reduce) {
-      _done = true;
-      return;
+      _controller.value = 1; // no movement: go straight to the final look
+    } else {
+      _controller.forward();
     }
-    _controller.forward().whenComplete(() {
-      if (mounted) setState(() => _done = true);
-    });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Load both icons before the first frame, so the icon does not blink.
-    if (!_loaded && !_done) {
+    if (!_loaded) {
       _loaded = true;
-      precacheImage(const AssetImage(StartupSplash.darkIcon), context);
-      precacheImage(const AssetImage(StartupSplash.whiteIcon), context);
+      precacheImage(const AssetImage(SplashView.darkIcon), context);
+      precacheImage(const AssetImage(SplashView.whiteIcon), context);
     }
   }
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -74,71 +100,73 @@ class _StartupSplashState extends State<StartupSplash>
 
   @override
   Widget build(BuildContext context) {
-    if (_done) return widget.child;
     final p = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final icon = isDark ? StartupSplash.whiteIcon : StartupSplash.darkIcon;
+    final icon = isDark ? SplashView.whiteIcon : SplashView.darkIcon;
 
-    return Stack(
-      children: [
-        widget.child,
-        // Taps are blocked while the splash is on screen.
-        Positioned.fill(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              final t = _controller.value;
-              // 1. the icon settles upwards and gets a little smaller
-              final settle = _phase(t, 0.12, 0.38, Curves.easeOutCubic);
-              // 2. the name appears underneath
-              final nameIn = _phase(t, 0.30, 0.35, Curves.easeOutCubic);
-              // 3. everything fades into the app
-              final fadeOut = 1 - _phase(t, 0.80, 0.20, Curves.easeIn);
-
-              return Opacity(
-                opacity: fadeOut,
-                child: ColoredBox(
-                  color: p.page,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Transform.translate(
-                        offset: Offset(0, -20 * settle),
-                        child: Transform.scale(
-                          scale: 1 - 0.08 * settle,
-                          child: Image.asset(
-                            icon,
-                            width: StartupSplash.iconCanvas,
-                            height: StartupSplash.iconCanvas,
-                            filterQuality: FilterQuality.high,
-                            gaplessPlayback: true,
-                          ),
-                        ),
-                      ),
-                      Transform.translate(
-                        offset: Offset(0, 52 + 6 * (1 - nameIn)),
-                        child: Opacity(
-                          opacity: nameIn,
-                          child: Text(
-                            'Expense Tracker',
-                            style: TextStyle(
-                              color: p.text,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.5,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+    return Scaffold(
+      backgroundColor: p.page,
+      body: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final t = _controller.value;
+          // 1. the icon settles upwards and gets a little smaller
+          final settle = _phase(t, 0.0, 0.7, Curves.easeOutCubic);
+          // 2. the name appears underneath
+          final nameIn = _phase(t, 0.35, 0.65, Curves.easeOutCubic);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.translate(
+                offset: Offset(0, -20 * settle),
+                child: Transform.scale(
+                  scale: 1 - 0.08 * settle,
+                  child: Image.asset(
+                    icon,
+                    width: SplashView.iconCanvas,
+                    height: SplashView.iconCanvas,
+                    filterQuality: FilterQuality.high,
+                    gaplessPlayback: true,
                   ),
                 ),
-              );
-            },
-          ),
-        ),
-      ],
+              ),
+              Transform.translate(
+                offset: Offset(0, 52 + 6 * (1 - nameIn)),
+                child: Opacity(
+                  opacity: nameIn,
+                  child: Text(
+                    'Expense Tracker',
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+              Transform.translate(
+                offset: const Offset(0, 92),
+                child: AnimatedOpacity(
+                  opacity: _slow ? 1 : 0,
+                  duration: const Duration(milliseconds: 300),
+                  child: SizedBox(
+                    width: 72,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(1),
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        color: p.link,
+                        backgroundColor: p.line,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

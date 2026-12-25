@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -31,9 +32,19 @@ class SecurityService {
   /// Opens the database, imports the old Hive data once, and installs it as
   /// [AppDatabase.instance].
   static Future<AppDatabase> openDatabaseEncrypted() async {
+    final watch = Stopwatch()..start();
+    // Debug builds print how long each start-up step takes.
+    void mark(String step) {
+      if (kDebugMode) {
+        debugPrint('startup/db: $step at ${watch.elapsedMilliseconds} ms');
+      }
+    }
+
     final dir = (await getApplicationDocumentsDirectory()).path;
     final path = '$dir/$databaseFileName';
+    mark('folder found');
     final key = await _loadOrCreateKey(path);
+    mark('key read');
 
     final db = await openDatabase(
       path,
@@ -42,13 +53,16 @@ class SecurityService {
       onCreate: AppDatabase.createSchema,
       onUpgrade: AppDatabase.upgradeSchema,
     );
+    mark('database opened (SQLCipher)');
     final store = await AppDatabase.attach(db);
+    mark('tables loaded');
     try {
       await LegacyHiveImport.run(store);
     } catch (_) {
       await store.close();
       rethrow;
     }
+    mark('legacy check done');
     return store;
   }
 

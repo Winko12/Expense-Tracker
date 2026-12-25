@@ -153,12 +153,18 @@ class AppDatabase {
   /// Re-reads everything from SQLite. Used after a failed write (so memory
   /// never differs from the file) and by tests to simulate an app restart.
   Future<void> reload() async {
+    // A short pause between tables lets the screen draw a frame, so the
+    // start-up splash keeps moving while a large history is read.
+    Future<void> breathe() => Future<void>.delayed(Duration.zero);
     await transactions._loadFromDisk();
+    await breathe();
     await categories._loadFromDisk();
     await wallets._loadFromDisk();
+    await breathe();
     await debts._loadFromDisk();
     await payments._loadFromDisk();
     await recurring._loadFromDisk();
+    await breathe();
     await goals._loadFromDisk();
     await templates._loadFromDisk();
     await settings._loadFromDisk();

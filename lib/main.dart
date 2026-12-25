@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,40 +18,104 @@ import 'widgets/common/app_toast.dart';
 import 'widgets/quick_actions_handler.dart';
 import 'widgets/startup_splash.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Start drawing at once. The database opens while the splash animation
+  // plays, so the wait is no longer a still screen.
+  runApp(const AppBootstrap());
+}
 
-  // 1. Open the encrypted SQLite database. The first start after the update
-  //    copies the old Hive data into it (the Hive files are kept as a backup).
-  try {
-    await SecurityService.openDatabaseEncrypted();
-  } catch (e) {
-    runApp(StartupErrorApp(message: e.toString()));
-    return;
+/// Opens the database in the background, then swaps the splash for the app.
+class AppBootstrap extends StatefulWidget {
+  const AppBootstrap({super.key});
+
+  @override
+  State<AppBootstrap> createState() => _AppBootstrapState();
+}
+
+class _AppBootstrapState extends State<AppBootstrap> {
+  ExpenseProvider? _provider;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
   }
 
-  // 2. Build the provider and load everything
-  final provider = ExpenseProvider()
-    ..reminderScheduler = NotificationService.syncDailyReminder
-    ..alertNotifier = NotificationService.showAlert
-    ..screenSecureApplier = ScreenSecurityService.apply
-    ..debtReminderScheduler = NotificationService.scheduleDebtReminder
-    ..reportReminderScheduler = NotificationService.syncReportReminder
-    ..loadCategories()
-    ..loadWallets()
-    ..loadTransactions()
-    ..loadDebts()
-    ..loadRecurring()
-    ..loadGoals()
-    ..loadTemplates();
-  await provider.repairDebtRows(); // lent / borrowed money is not income
-  await provider.applyRecurring();
-  provider.applyScreenSecure(); // restore the screenshot block
-  provider.syncAllDebtReminders(); // due-date reminders (not awaited)
-  provider.syncReportReminder(); // create due recurring transactions
-  provider.syncReminder(); // re-apply the daily reminder (not awaited)
+  Future<void> _start() async {
+    final watch = Stopwatch()..start();
+    try {
+      // The splash animation needs about this long, so a fast start is not
+      // cut short.
+      final minimum = Future<void>.delayed(const Duration(milliseconds: 800));
 
-  runApp(ChangeNotifierProvider.value(value: provider, child: const MyApp()));
+      // Let the splash draw its first frame before the heavy work starts,
+      // otherwise the animation can be frozen from the very beginning.
+      await WidgetsBinding.instance.endOfFrame;
+
+      // 1. Open the encrypted SQLite database. The first start after the
+      //    update copies the old Hive data into it (the Hive files are kept
+      //    as a backup).
+      await SecurityService.openDatabaseEncrypted();
+      final databaseMs = watch.elapsedMilliseconds;
+
+      // 2. Build the provider and load everything
+      final provider = ExpenseProvider()
+        ..reminderScheduler = NotificationService.syncDailyReminder
+        ..alertNotifier = NotificationService.showAlert
+        ..screenSecureApplier = ScreenSecurityService.apply
+        ..debtReminderScheduler = NotificationService.scheduleDebtReminder
+        ..reportReminderScheduler = NotificationService.syncReportReminder
+        ..loadCategories()
+        ..loadWallets()
+        ..loadTransactions()
+        ..loadDebts()
+        ..loadRecurring()
+        ..loadGoals()
+        ..loadTemplates();
+      provider.applyScreenSecure(); // restore the screenshot block at once
+      await provider.repairDebtRows(); // lent / borrowed money is not income
+      if (kDebugMode) {
+        debugPrint(
+          'startup: database $databaseMs ms, '
+          'ready ${watch.elapsedMilliseconds} ms',
+        );
+      }
+
+      await minimum;
+      if (!mounted) return;
+      setState(() => _provider = provider);
+
+      // Not needed for the first screen: done once the app is showing.
+      unawaited(provider.applyRecurring()); // due recurring transactions
+      provider.syncAllDebtReminders(); // due-date reminders (not awaited)
+      provider.syncReportReminder();
+      provider.syncReminder(); // re-apply the daily reminder (not awaited)
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content;
+    if (_error != null) {
+      content = StartupErrorApp(key: const ValueKey('error'), message: _error!);
+    } else if (_provider == null) {
+      content = const BootSplashApp(key: ValueKey('splash'));
+    } else {
+      content = ChangeNotifierProvider.value(
+        key: const ValueKey('app'),
+        value: _provider!,
+        child: const MyApp(),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      child: content,
+    );
+  }
 }
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -186,7 +253,7 @@ class MyApp extends StatelessWidget {
         );
       },
 
-      home: const StartupSplash(child: AppLockGate(child: _Root())),
+      home: const AppLockGate(child: _Root()),
     );
   }
 }
