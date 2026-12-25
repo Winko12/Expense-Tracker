@@ -6,16 +6,17 @@ import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
 import '../services/backup_share.dart';
-import '../theme/app_colors.dart';
 import '../widgets/common/app_toast.dart';
 import '../widgets/common/transaction_tile.dart';
-import '../widgets/goals/savings_plan_card.dart';
 import '../widgets/help_button.dart';
+import '../widgets/goals/savings_plan_card.dart';
 import '../widgets/home/dashboard_cards.dart';
 import '../widgets/stats/insights_card.dart';
 import 'add_transaction_screen.dart';
 import 'main_screen.dart';
 import 'transactions_screen.dart';
+import '../theme/app_colors.dart';
+import '../services/app_log.dart';
 
 /// Home = a dashboard that answers "how am I doing?" at a glance:
 /// what I can spend today, this month, wallets, budgets, goals, debts and
@@ -248,7 +249,8 @@ class _BackupReminder extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await shareBackup(context, provider);
-    } catch (_) {
+    } catch (e, s) {
+      AppLog.error('backup export', e, s);
       AppToast.show(messenger, provider.t('Invalid file'), isError: true);
     }
   }

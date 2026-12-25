@@ -3,6 +3,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../services/app_log.dart';
 
 /// Wraps the app. When "App Lock" is on, the content is hidden behind a lock
 /// screen until the user authenticates (biometrics or the device PIN/pattern).
@@ -93,7 +94,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           localizedReason: provider.t('Authenticate to open the app'),
         );
       }
-    } catch (_) {
+    } catch (e, s) {
+      // The screen lock could not be shown; the app stays locked.
+      AppLog.error('app lock', e, s);
       ok = false;
     }
     _authenticating = false;

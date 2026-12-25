@@ -5,6 +5,7 @@ import 'package:quick_actions/quick_actions.dart';
 import '../providers/expense_provider.dart';
 import '../screens/add_transaction_screen.dart';
 import 'app_lock_gate.dart';
+import '../services/app_log.dart';
 
 /// Long-press the app icon -> "Add expense" / "Add income".
 /// While the app is locked the action waits until the user unlocks.
@@ -49,7 +50,9 @@ class _QuickActionsHandlerState extends State<QuickActionsHandler> {
         ShortcutItem(type: _expense, localizedTitle: p.t('Add Expense')),
         ShortcutItem(type: _income, localizedTitle: p.t('Add Income')),
       ]);
-    } catch (_) {}
+    } catch (e, s) {
+      AppLog.error('home-screen shortcuts', e, s);
+    }
   }
 
   void _handle(String type) {

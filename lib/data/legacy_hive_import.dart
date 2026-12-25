@@ -17,6 +17,7 @@ import '../models/wallet_item.dart';
 import 'app_database.dart';
 import 'stored_object.dart';
 import 'table_specs.dart';
+import '../services/app_log.dart';
 
 /// Everything that was stored in the old Hive boxes.
 class LegacySnapshot {
@@ -250,7 +251,8 @@ class LegacyHiveImport {
     HiveAesCipher? cipher;
     try {
       cipher = HiveAesCipher(await _loadOrCreateKey());
-    } catch (_) {
+    } catch (e) {
+      AppLog.error('old data key', e);
       cipher = null;
     }
     final dir = (await getApplicationDocumentsDirectory()).path;

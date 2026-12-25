@@ -263,6 +263,10 @@ class AppStrings {
     'Last backup {days} days ago': 'နောက်ဆုံး backup လုပ်တာ {days} ရက်ရှိပါပြီ',
     'Without a backup, your data cannot be recovered if you delete the app or change phones.':
         'Backup မရှိရင် app ကိုဖျက်မိတာ၊ ဖုန်းလဲတာတွေမှာ ဒေတာကို ပြန်မရနိုင်ပါ။',
+    'Copy diagnostic info': 'ပြဿနာမှတ်တမ်း ကူးယူရန်',
+    'No problems recorded': 'မှတ်တမ်းတင်ထားတဲ့ ပြဿနာ မရှိပါ',
+    'Copied': 'ကူးယူပြီးပါပြီ',
+    'Could not add the photo': 'ဓာတ်ပုံ ထည့်လို့ မရပါ',
     'Opening balance': 'စတင်လက်ကျန်ငွေ',
     'Balance adjustment': 'လက်ကျန်ညှိခြင်း',
     'Balance now': 'လက်ရှိ လက်ကျန်ငွေ',

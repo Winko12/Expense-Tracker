@@ -4,18 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../data/app_database.dart';
 import '../l10n/app_strings.dart';
-import '../logic/app_fonts.dart';
 import '../logic/budget_alerts.dart';
 import '../logic/budget_math.dart';
 import '../logic/debt_math.dart';
-import '../logic/envelope_math.dart';
+import '../logic/app_fonts.dart';
 import '../logic/goal_math.dart';
+import '../logic/savings_plan.dart';
+import '../logic/envelope_math.dart';
 import '../logic/insights.dart';
 import '../logic/money.dart';
 import '../logic/money_format.dart';
 import '../logic/recurring_math.dart';
 import '../logic/report_math.dart';
-import '../logic/savings_plan.dart';
 import '../logic/split_math.dart';
 import '../logic/stable_id.dart';
 import '../logic/title_index.dart';
@@ -29,6 +29,7 @@ import '../models/stats_filter.dart';
 import '../models/template_item.dart';
 import '../models/transaction.dart';
 import '../models/wallet_item.dart';
+import '../services/app_log.dart';
 
 /// Income / expense totals of one calendar month (for the trend chart).
 class MonthTotals {
@@ -434,7 +435,10 @@ class ExpenseProvider extends ChangeNotifier {
     if (applier == null) return;
     try {
       await applier(_screenSecure);
-    } catch (_) {}
+    } catch (e, s) {
+      // The screenshot block may not be applied: worth a record.
+      AppLog.error('screen security', e, s);
+    }
   }
 
   /// 0 = lock immediately when the app goes to the background.

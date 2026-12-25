@@ -16,6 +16,7 @@ import '../providers/expense_provider.dart';
 import '../widgets/common/ios_form_elements.dart'; // IMPORT EXTRACTED WIDGETS!
 import '../widgets/common/app_toast.dart';
 import '../theme/app_colors.dart';
+import '../services/app_log.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final Transaction? existingTransaction;
@@ -284,8 +285,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         await ReceiptService.delete(_receiptPath);
       }
       if (mounted) setState(() => _receiptPath = path);
-    } catch (_) {
-      // permission refused or picker unavailable: nothing to do
+    } catch (e, s) {
+      // Permission refused or the camera / gallery is not available.
+      AppLog.error('receipt pick', e, s);
+      if (mounted) {
+        AppToast.show(
+          ScaffoldMessenger.of(context),
+          Provider.of<ExpenseProvider>(
+            context,
+            listen: false,
+          ).t('Could not add the photo'),
+          isError: true,
+          bottomOffset: _saveBarHeight,
+        );
+      }
     }
   }
 

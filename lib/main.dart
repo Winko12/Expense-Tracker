@@ -9,6 +9,7 @@ import 'logic/app_fonts.dart';
 import 'providers/expense_provider.dart';
 import 'screens/main_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'services/app_log.dart';
 import 'services/notification_service.dart';
 import 'services/screen_security_service.dart';
 import 'services/security_service.dart';
@@ -92,7 +93,8 @@ class _AppBootstrapState extends State<AppBootstrap> {
       provider.syncAllDebtReminders(); // due-date reminders (not awaited)
       provider.syncReportReminder();
       provider.syncReminder(); // re-apply the daily reminder (not awaited)
-    } catch (e) {
+    } catch (e, s) {
+      AppLog.error('start-up', e, s);
       if (mounted) setState(() => _error = e.toString());
     }
   }

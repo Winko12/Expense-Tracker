@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'app_log.dart';
 
 /// Daily "record your expenses" reminder.
 ///
@@ -58,7 +59,9 @@ class NotificationService {
           iOS: DarwinNotificationDetails(),
         ),
       );
-    } catch (_) {}
+    } catch (e, s) {
+      AppLog.error('alert notification', e, s);
+    }
   }
 
   static Future<bool> _requestPermission() async {
@@ -122,7 +125,9 @@ class NotificationService {
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
-    } catch (_) {}
+    } catch (e, s) {
+      AppLog.error('debt reminder', e, s);
+    }
   }
 
   /// "Your report is ready": mode 0 = off, 1 = every Monday, 2 = every 1st
@@ -180,7 +185,8 @@ class NotificationService {
             : DateTimeComponents.dayOfMonthAndTime,
       );
       return true;
-    } catch (_) {
+    } catch (e, s) {
+      AppLog.error('report reminder', e, s);
       return false;
     }
   }
@@ -231,7 +237,8 @@ class NotificationService {
         matchDateTimeComponents: DateTimeComponents.time,
       );
       return true;
-    } catch (_) {
+    } catch (e, s) {
+      AppLog.error('daily reminder', e, s);
       return false;
     }
   }

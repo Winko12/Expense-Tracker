@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../logic/money.dart';
+import 'app_log.dart';
 
 /// Receipt photos: picked from the camera / gallery, shrunk, and copied into
 /// the app's private folder. Photos are stored next to (not inside) the
@@ -36,6 +37,8 @@ class ReceiptService {
     try {
       final file = File(path);
       if (await file.exists()) await file.delete();
-    } catch (_) {}
+    } catch (e, s) {
+      AppLog.error('receipt delete', e, s);
+    }
   }
 }

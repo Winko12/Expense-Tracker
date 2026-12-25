@@ -15,6 +15,7 @@ import '../models/transaction.dart';
 import '../models/wallet_item.dart';
 import 'stored_object.dart';
 import 'table_specs.dart';
+import '../services/app_log.dart';
 
 /// The app's SQLite database.
 ///
@@ -298,8 +299,9 @@ class AppDatabase {
   Future<void> _reloadQuietly() async {
     try {
       await reload();
-    } catch (_) {
+    } catch (e, s) {
       // Keep the original error; the next start reads the file anyway.
+      AppLog.error('database reload after error', e, s);
     }
   }
 }
@@ -551,8 +553,9 @@ class SettingsTable {
     for (final row in rows) {
       try {
         _data[row['key'] as String] = jsonDecode(row['value'] as String);
-      } catch (_) {
+      } catch (e) {
         // A value that cannot be decoded is skipped (the default is used).
+        AppLog.error('setting skipped: ${row['key']}', e);
       }
     }
   }

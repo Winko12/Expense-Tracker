@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
@@ -26,6 +27,7 @@ import 'font_settings_screen.dart';
 import 'guide_screen.dart';
 import 'templates_screen.dart';
 import 'wallet_settings_screen.dart';
+import '../services/app_log.dart';
 
 /// The four groups on the Settings tab.
 enum SettingsGroup { appearance, money, security, data }
@@ -196,8 +198,9 @@ class SettingsScreen extends StatelessWidget {
         localizedReason: provider.t('Authenticate to turn on App Lock'),
       );
       if (ok) provider.setAppLockEnabled(enable);
-    } catch (_) {
-      // cancelled or failed: keep the current setting
+    } catch (e, s) {
+      // Cancelled or failed: keep the current setting.
+      AppLog.error('app lock setting', e, s);
     }
   }
 
@@ -353,8 +356,25 @@ class SettingsScreen extends StatelessWidget {
   ) async {
     try {
       await shareBackup(context, provider);
-    } catch (_) {
+    } catch (e, s) {
+      AppLog.error('backup export', e, s);
       if (context.mounted) _snack(context, provider.t('Invalid file'));
+    }
+  }
+
+  /// Copies the list of quietly handled problems so it can be pasted into a
+  /// message. Holds no amounts or entries (see AppLog).
+  Future<void> _copyDiagnostics(
+    BuildContext context,
+    ExpenseProvider provider,
+  ) async {
+    if (AppLog.isEmpty) {
+      _snack(context, provider.t('No problems recorded'), isError: false);
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: AppLog.dump()));
+    if (context.mounted) {
+      _snack(context, provider.t('Copied'), isError: false);
     }
   }
 
@@ -374,7 +394,8 @@ class SettingsScreen extends StatelessWidget {
     final BackupData data;
     try {
       data = BackupCodec.decode(text);
-    } catch (_) {
+    } catch (e) {
+      AppLog.error('backup file check', e);
       _snack(context, provider.t('Invalid file'));
       return;
     }
@@ -425,7 +446,8 @@ class SettingsScreen extends StatelessWidget {
     final CsvImportResult parsed;
     try {
       parsed = parseTransactionsCsv(text);
-    } catch (_) {
+    } catch (e) {
+      AppLog.error('csv file check', e);
       _snack(context, provider.t('Invalid file'));
       return;
     }
@@ -731,6 +753,12 @@ class SettingsScreen extends StatelessWidget {
             title: provider.t('Contact Me'),
             // trailingText: '@winko6',
             onTap: _launchTelegram,
+          ),
+          _buildIOSListTile(
+            icon: CupertinoIcons.doc_on_clipboard,
+            iconColor: AppColors.accent,
+            title: provider.t('Copy diagnostic info'),
+            onTap: () => _copyDiagnostics(context, provider),
           ),
         ]).animate().fade(delay: 300.ms).slideY(begin: 0.1, end: 0),
       ],
