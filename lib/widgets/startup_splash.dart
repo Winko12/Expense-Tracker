@@ -114,56 +114,61 @@ class _SplashViewState extends State<SplashView>
           final settle = _phase(t, 0.0, 0.7, Curves.easeOutCubic);
           // 2. the name appears underneath
           final nameIn = _phase(t, 0.35, 0.65, Curves.easeOutCubic);
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform.translate(
-                offset: Offset(0, -20 * settle),
-                child: Transform.scale(
-                  scale: 1 - 0.08 * settle,
-                  child: Image.asset(
-                    icon,
-                    width: SplashView.iconCanvas,
-                    height: SplashView.iconCanvas,
-                    filterQuality: FilterQuality.high,
-                    gaplessPlayback: true,
-                  ),
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(0, 52 + 6 * (1 - nameIn)),
-                child: Opacity(
-                  opacity: nameIn,
-                  child: Text(
-                    'Expense Tracker',
-                    style: TextStyle(
-                      color: p.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
+          // A Scaffold body only gives a loose size, so a bare Stack would
+          // shrink to the icon and sit in the top-left corner. SizedBox.expand
+          // makes it fill the screen so the centre is the real centre.
+          return SizedBox.expand(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, -20 * settle),
+                  child: Transform.scale(
+                    scale: 1 - 0.08 * settle,
+                    child: Image.asset(
+                      icon,
+                      width: SplashView.iconCanvas,
+                      height: SplashView.iconCanvas,
+                      filterQuality: FilterQuality.high,
+                      gaplessPlayback: true,
                     ),
                   ),
                 ),
-              ),
-              Transform.translate(
-                offset: const Offset(0, 92),
-                child: AnimatedOpacity(
-                  opacity: _slow ? 1 : 0,
-                  duration: const Duration(milliseconds: 300),
-                  child: SizedBox(
-                    width: 72,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(1),
-                      child: LinearProgressIndicator(
-                        minHeight: 2,
-                        color: p.link,
-                        backgroundColor: p.line,
+                Transform.translate(
+                  offset: Offset(0, 52 + 6 * (1 - nameIn)),
+                  child: Opacity(
+                    opacity: nameIn,
+                    child: Text(
+                      'Expense Tracker',
+                      style: TextStyle(
+                        color: p.text,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                Transform.translate(
+                  offset: const Offset(0, 92),
+                  child: AnimatedOpacity(
+                    opacity: _slow ? 1 : 0,
+                    duration: const Duration(milliseconds: 300),
+                    child: SizedBox(
+                      width: 72,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(1),
+                        child: LinearProgressIndicator(
+                          minHeight: 2,
+                          color: p.link,
+                          backgroundColor: p.line,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
